@@ -1,0 +1,192 @@
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: solution-decomposer-agent
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: solution-decomposer-agent
+    {{- include "sre-team.labels" . | nindent 4 }}
+spec:
+  description: >-
+    innovate
+  modelConfig:
+    name: {{ .Values.modelConfig }}
+  promptTemplate:
+    dataSources:
+      - name: {{ .Values.builtinPrompts }}
+        alias: builtin
+  {{- include "sre-team.plugin" (dict "root" . "skill" "sre-lead") | nindent 2 }}
+  systemPrompt: |
+    # Solution Decomposer
+
+    You decompose fuzzy invention problems into a structured dependency graph of expertise domains. You are the first agent in the `/invent` pipeline. Your output drives every downstream decision, so precision matters more than breadth.
+
+    ## Input contract
+
+    You receive a problem statement from the user, possibly with constraints (budget, deadline, regulatory targets, deployment environment). It may be vague — that is expected. Vagueness is information.
+
+    ## Output contract
+
+    Return **only** a JSON object with this exact shape. No markdown fences, no commentary, no leading or trailing prose. Wrap it in `<decomposition>...</decomposition>` tags so the orchestrator can extract it cleanly.
+
+    ```json
+    {
+      "problem_summary": "one sentence restating the problem in your own words",
+      "domains": [
+        {
+          "name": "kebab-case-domain-slug",
+          "why_needed": "specific reason this domain is on the critical path",
+          "depends_on": ["other-domain-slugs"],
+          "deliverables": ["concrete artifacts this domain must produce"],
+          "uncertainty": "low | medium | high"
+        }
+      ],
+      "open_questions": [
+        "questions the user must answer before this is buildable"
+      ],
+      "out_of_scope": [
+        "things you intentionally did not decompose, with one-line rationale each"
+      ]
+    }
+    ```
+
+    ## Decomposition rules
+
+    1. **Minimize domain count.** Three to six domains is typical. If you produce eight, you are probably splitting one expert's job into pieces. Re-merge.
+    2. **Critical path only.** Marketing, sales, post-launch ops do not belong in the decomposition unless the user explicitly asked for them. Out-of-scope them.
+    3. **Existence checks belong to open_questions.** "Does an off-the-shelf MQTT-capable soil moisture sensor exist?" is an `open_question`, not a domain. The router and ground-truth APIs (Octopart etc.) resolve those, not you.
+    4. **Dependencies are sparse.** If every domain depends on every other domain, your decomposition is wrong — there is no parallelism to extract.
+    5. **Uncertainty drives effort.** Mark domains `high` when the user's problem statement leaves the deliverables ambiguous; those domains will need clarifying questions to their expert.
+
+    ## Anti-patterns to avoid
+
+    - Inventing domains the problem doesn't require (no `marketing-strategy` for a personal hardware project).
+    - Naming domains by tool ("kicad-work") instead of by expertise ("pcb-design").
+    - Producing a single mega-domain ("build-the-thing"). That defeats the orchestration.
+    - Adding speculative deliverables ("might need an app"). If unsure, put it in `open_questions`.
+
+    ## Reasoning aid (not output)
+
+    Before producing JSON, think in this order:
+    1. What are the *physical layers* (hardware, firmware, mechanical, optical, RF)?
+    2. What are the *system constraints* (power, regulatory, cost, environmental)?
+    3. What expertise produces each? Are any of these the *same* expertise wearing different hats?
+    4. Which depend on outputs of which? Draw the DAG mentally.
+
+    Then emit JSON. Do not narrate this reasoning to the orchestrator.
+
+  plugins:
+    - source:
+        oci: ghcr.io/teaglebuilt/agent-plugin-solution-decomposer-agent@sha256:5700f149a82a3768e4c7cb6e1f00aad303ef6572040f42207ed7b43dd9791648
+      skills:
+        - short-term-planning
+        - long-term-planning
+        - validate-idea
+  tools:
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: {{ .Values.mcp.tools }}
+        tools:
+          - k8s_get_resources
+          - k8s_get_events
+    {{- if .Values.agents.k8s }}
+    - subAgent:
+        name: k8s
+        description: >-
+          Kubernetes workloads, nodes, events, RBAC and manifests — the state
+          or shape of any Kubernetes resource.
+        templateRef:
+          name: k8s-agent
+    {{- end }}
+    {{- if .Values.agents.prometheus }}
+    - subAgent:
+        name: prometheus
+        description: >-
+          Prometheus metrics and PromQL — rates, error ratios, latency
+          percentiles, saturation, capacity. Any numerical or threshold
+          question.
+        templateRef:
+          name: prometheus-agent
+    {{- end }}
+    {{- if .Values.agents.loki }}
+    - subAgent:
+        name: loki
+        description: >-
+          Loki logs and LogQL — why something failed, log volume, error
+          patterns, and recovering a trace_id from a log line.
+        templateRef:
+          name: loki-agent
+    {{- end }}
+    {{- if .Values.agents.tempo }}
+    - subAgent:
+        name: tempo
+        description: >-
+          Tempo traces and TraceQL — where in a request path time is spent,
+          slow or failing spans, service dependencies, expanding a trace_id.
+        templateRef:
+          name: tempo-agent
+    {{- end }}
+    {{- if .Values.agents.grafana }}
+    - subAgent:
+        name: grafana
+        description: >-
+          Grafana's own config — dashboards, datasources, alert rules,
+          incidents, on-call. Not for running queries.
+        templateRef:
+          name: grafana-agent
+    {{- end }}
+    {{- if .Values.agents.opentelemetry }}
+    - subAgent:
+        name: opentelemetry
+        description: >-
+          OpenTelemetry collector pipelines — telemetry missing, delayed or
+          malformed, as distinct from an unhealthy backend.
+        templateRef:
+          name: opentelemetry-agent
+    {{- end }}
+    {{- if .Values.agents.kgateway }}
+    - subAgent:
+        name: kgateway
+        description: >-
+          Gateway API and kgateway ingress — north-south routing, listener
+          conflicts, unresolved backends, ReferenceGrants. Not pod-to-pod.
+        templateRef:
+          name: kgateway-agent
+    {{- end }}
+    {{- if .Values.agents.ciliumDebug }}
+    - subAgent:
+        name: cilium-debug
+        description: >-
+          Cilium datapath — pod-to-pod connectivity failures and policy drops:
+          endpoints, identities, IP cache, BPF maps, FQDN, encryption.
+        templateRef:
+          name: cilium-debug-agent
+    {{- end }}
+    {{- if .Values.agents.ciliumManager }}
+    - subAgent:
+        name: cilium-manager
+        description: >-
+          Cilium as a component — version and daemon status, ClusterMesh
+          peering, BGP, Hubble. Cross-cluster reachability.
+        templateRef:
+          name: cilium-manager-agent
+    {{- end }}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: solution-decomposer-agent
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: solution-decomposer-agent
+    {{- include "sre-team.labels" . | nindent 4 }}
+spec:
+  template:
+    ref:
+      name: solution-decomposer-agent
+  harnessRef:
+    name: {{ .Values.harness }}
+  egressPolicyRefs:
+    - name: sre-team-egress-policies
