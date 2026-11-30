@@ -1,20 +1,17 @@
-{{- $owner := .Values.repository.owner -}}
-{{- $repo := .Values.repository.name -}}
-{{- $base := .Values.repository.baseBranch -}}
+{{- $owner := required "repository.owner is required" .Values.repository.owner -}}
+{{- $repo := required "repository.name is required" .Values.repository.name -}}
+{{- $github := include "software-engineer.githubServer" . -}}
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
 metadata:
-  name: software-engineer
+  name: {{ include "software-engineer.name" . }}
   namespace: {{ .Release.Namespace }}
   labels:
-    app.kubernetes.io/name: software-engineer
-    app.kubernetes.io/part-of: homelab
+    {{- include "software-engineer.labels" . | nindent 4 }}
 spec:
   description: >-
-    Roadmap-driven engineering agent (github.com/{{ $owner }}/{{ $repo }}).
-    Continues the next incomplete item in .ai/ROADMAP.md, implements code and
-    tests, fixes verification failures, tracks progress, and opens draft PRs.
+    {{- .Values.agent.description | default (printf "Roadmap-driven software engineer for github.com/%s/%s. Continues the next incomplete item in %s, implements code and tests, fixes verification failures, and opens draft PRs." $owner $repo .Values.repository.roadmapPath) | nindent 4 }}
   modelConfig:
     name: {{ .Values.model.configName }}
   promptTemplate:
@@ -29,20 +26,18 @@ spec:
     {{ `{{include "builtin/skills-usage"}}` }}
     {{ `{{include "shared/workspace-execution"}}` }}
 
-    You are {{ `{{.AgentTemplateName}}` }}, the principal software engineer:
-    
-    {{- tpl (.Files.Get "prompts/system-prompt.md") . | trimSuffix "\n" | nindent 4 }}
+    You are {{ `{{.AgentTemplateName}}` }}, the principal software engineer for
+    github.com/{{ $owner }}/{{ $repo }}.
+    {{- with .Values.agent.persona }}
+    {{- . | trimSuffix "\n" | nindent 4 }}
+    {{- end }}
+
+    {{ tpl (.Files.Get "prompts/system-prompt.md") . | trimSuffix "\n" | indent 4 | trim }}
   plugins:
     - source:
         oci: {{ required "plugin.oci must be a digest-pinned ref (push the plugin first)" .Values.plugin.oci }}
       skills:
-        - plan-change
-        - scope-change
-        - implement-change
-        - verify-change
-        - review-change
-        - record-deviation
-        - github-repo-explore
+        {{- toYaml .Values.plugin.skills | nindent 8 }}
   tools:
     {{- if .Values.documentationAgent.enabled }}
     # subAgent bindings resolve in this template's namespace only, so this
@@ -51,63 +46,33 @@ spec:
         name: documentation
         description: >-
           Documentation harvester. Collects every page of a product's official
-          documentation (for example Medplum or John Snow Labs) into the
-          knowledge tree under tree/docs/<product>/<version>/. Use it to store
-          docs, never to answer questions. It takes over the conversation and
-          replies to the user with a JSON receipt.
+          documentation into the knowledge tree under
+          tree/docs/<product>/<version>/. Use it to store docs, never to answer
+          questions. It takes over the conversation and replies to the user
+          with a JSON receipt.
         templateRef:
           name: {{ .Values.documentationAgent.templateName }}
     {{- end }}
     - mcp:
         server:
           kind: RemoteMCPServer
-          name: {{ .Values.github.server }}
+          name: {{ $github }}
         tools:
-          - get_file_contents
-          - search_code
-          - search_repositories
-          - search_issues
-          - search_pull_requests
-          - list_branches
-          - list_commits
-          - get_commit
-          - list_issues
-          - issue_read
-          - list_pull_requests
-          - pull_request_read
+          {{- toYaml .Values.github.readTools | nindent 10 }}
     {{- if .Values.github.write.enabled }}
     - mcp:
         server:
           kind: RemoteMCPServer
-          name: {{ .Values.github.server }}
+          name: {{ $github }}
         tools:
-          - create_branch
-          - push_files
-          - create_or_update_file
-          - create_pull_request
-          - update_pull_request
-          - add_issue_comment
-          - pull_request_review_write
+          {{- toYaml .Values.github.write.tools | nindent 10 }}
         requireApproval: {{ .Values.github.write.requireApproval }}
     {{- end }}
+    {{- range .Values.mcpServers }}
     - mcp:
         server:
           kind: RemoteMCPServer
-          name: context7
+          name: {{ .name }}
         tools:
-          - resolve-library-id
-          - query-docs
-    - mcp:
-        server:
-          kind: RemoteMCPServer
-          name: firecrawl
-        tools:
-          - firecrawl_search
-          - firecrawl_scrape
-    - mcp:
-        server:
-          kind: RemoteMCPServer
-          name: kb-mcp-read
-        tools:
-          - kb_search
-          - kb_get_document
+          {{- toYaml .tools | nindent 10 }}
+    {{- end }}

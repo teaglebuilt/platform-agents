@@ -1,0 +1,9 @@
+apiVersion: v2
+name: software-engineer
+version: 0.1.0
+appVersion: "0.1.0"
+description: >-
+  Generic software engineer agent (kagent v1alpha3). One release per
+  repository. Uses the built-in claude/kagent Harness or renders a custom one,
+  and renders a dedicated GitHub MCP server only for private repositories.
+type: application

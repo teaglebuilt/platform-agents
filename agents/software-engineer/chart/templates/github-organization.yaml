@@ -1,0 +1,23 @@
+{{- if .Values.github.private }}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: {{ include "software-engineer.githubServer" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "software-engineer.labels" . | nindent 4 }}
+spec:
+  description: >-
+    GitHub MCP for private repository
+    {{ .Values.repository.owner }}/{{ .Values.repository.name }}
+  protocol: STREAMABLE_HTTP
+  url: {{ .Values.github.mcp.url }}
+  timeout: {{ .Values.github.mcp.timeout }}
+  headersFrom:
+    - name: Authorization
+      valueFrom:
+        type: Secret
+        name: {{ .Values.github.secret.name }}
+        key: {{ include "software-engineer.githubSecretKey" . }}
+{{- end }}

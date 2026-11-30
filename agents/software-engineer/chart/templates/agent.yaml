@@ -2,17 +2,18 @@
 apiVersion: api.kagent.dev/v1alpha3
 kind: Agent
 metadata:
-  name: software-engineer
+  name: {{ include "software-engineer.name" . }}
   namespace: {{ .Release.Namespace }}
   labels:
-    ai.homelab/cost-owner: homelab
-    app.kubernetes.io/name: software-engineer
-    app.kubernetes.io/part-of: homelab
+    ai.homelab/cost-owner: {{ .Values.agent.costOwner }}
+    {{- include "software-engineer.labels" . | nindent 4 }}
 spec:
   template:
     ref:
-      name: software-engineer
+      name: {{ include "software-engineer.name" . }}
+  # Harness refs are namespace-local: claude-default / kagent-default must
+  # exist in this release's namespace.
   harnessRef:
-    name: {{ .Values.harness.name }}
+    name: {{ include "software-engineer.harnessName" . }}
   egressPolicyRefs:
-    - name: software-engineer
+    - name: {{ include "software-engineer.name" . }}

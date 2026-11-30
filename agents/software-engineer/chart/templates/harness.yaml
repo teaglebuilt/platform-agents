@@ -1,17 +1,16 @@
+{{- if eq .Values.harness.type "custom" }}
 {{- /*
   Temporary: bake git Authorization into Harness env via lookup.
   spec.env takes literal values only. RuntimeEnvVar.CredentialRef is still
   commented out in kagent 1.0.1 and the CRD's CEL rejects it as an unknown
   field (kagent-dev/kagent#3096), so the rendered Harness carries a live PAT
   readable by anyone with get on this namespace. Revisit when #3096 lands.
-  Egress placeholder injection has not been reliable for git HTTPS here.
-  Prefer Basic (yyewolf) over Bearer for github.com.
   Offline: --set-string harness.git.authorizationHeader='Authorization: Basic …'
 */ -}}
 {{- $gitAuth := .Values.harness.git.authorizationHeader | default "" -}}
+{{- $secName := .Values.github.secret.name -}}
+{{- $secKey := include "software-engineer.githubSecretKey" . -}}
 {{- if not $gitAuth -}}
-{{- $secName := .Values.harness.git.secretName | default "mcp-secrets" -}}
-{{- $secKey := .Values.harness.git.secretKey | default "GITHUB_PAT_ORGANIZATION" -}}
 {{- $sec := lookup "v1" "Secret" .Release.Namespace $secName -}}
 {{- if and $sec (index $sec.data $secKey) -}}
 {{- $pat := index $sec.data $secKey | b64dec -}}
@@ -20,25 +19,27 @@
 {{- end -}}
 {{- end -}}
 {{- if not $gitAuth -}}
-{{- fail "harness.git: need mcp-secrets/GITHUB_PAT_ORGANIZATION in-cluster (helm install/upgrade), or --set-string harness.git.authorizationHeader=…" -}}
-{{- end -}}
+{{- fail (printf "harness.git: need %s/%s in-cluster (helm install/upgrade), or --set-string harness.git.authorizationHeader=…" $secName $secKey) -}}
+{{- end }}
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: Harness
 metadata:
-  name: {{ .Values.harness.name }}
+  name: {{ include "software-engineer.harnessName" . }}
   namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "software-engineer.labels" . | nindent 4 }}
 spec:
   kagent:
     compaction:
-      tokenThreshold: {{ .Values.harness.compaction.tokenThreshold | default 22000 }}
-      eventRetentionSize: {{ .Values.harness.compaction.eventRetentionSize | default 12 }}
+      tokenThreshold: {{ .Values.harness.compaction.tokenThreshold }}
+      eventRetentionSize: {{ .Values.harness.compaction.eventRetentionSize }}
       summarizer:
         modelConfigRef:
-          name: {{ .Values.harness.compaction.summarizerModelConfig | default "llmd-vllm-config" }}
+          name: {{ .Values.harness.compaction.summarizerModelConfig }}
     memory:
       modelConfigRef:
-        name: openai-embeddings
+        name: {{ .Values.harness.memoryModelConfig }}
   env:
     - name: GIT_TERMINAL_PROMPT
       value: "0"
@@ -51,11 +52,12 @@ spec:
     - name: OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT
       value: SPAN_ONLY
     - name: OTEL_RESOURCE_ATTRIBUTES
-      value: ai.cost_owner=homelab
+      value: ai.cost_owner={{ .Values.agent.costOwner }}
   workload:
     image: {{ required "harness.image must be a digest-pinned OCI ref" .Values.harness.image | quote }}
   substrate:
     workerPoolRef:
-      name: kagent-default
+      name: {{ .Values.harness.workerPool }}
     snapshotPolicy:
-      location: s3://ate-snapshots/kagent/
+      location: {{ .Values.harness.snapshotLocation }}
+{{- end }}

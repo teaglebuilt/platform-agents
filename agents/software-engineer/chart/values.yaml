@@ -1,4 +1,128 @@
 ---
+agent:
+  # Agent, AgentTemplate and EgressPolicy name. Defaults to the release name,
+  # so one release per repository/agent type.
+  name: ""
+  costOwner: homelab
+  # Overrides the generated AgentTemplate description.
+  description: ""
+  # Repo-specific context appended after "You are ..." (stack, domain, rules).
+  persona: ""
 
+repository:
+  owner: ""
+  name: ""
+  baseBranch: main
+  roadmapPath: .ai/ROADMAP.md
+
+model:
+  configName: claude-haiku-5-5
+  contextTokens: 100000
+  # Bound whole-file push_files tool arguments despite larger model context.
+  maxPushLines: 400
+
+# claude | kagent: use the kagent chart's built-in <type>-default Harness
+#   (it must exist in this release's namespace; nothing is rendered).
+# custom: render templates/harness.yaml with the settings below.
 harness:
-  name: software-developer-harness
+  type: claude
+  # custom only. Defaults to <agent name>-harness.
+  name: ""
+  # custom only. Must serve /readyz on :8081 and run as 65532.
+  image: ""
+  workerPool: kagent-default
+  snapshotLocation: s3://ate-snapshots/kagent/
+  memoryModelConfig: openai-embeddings
+  git:
+    # Offline helm template only; otherwise looked up from github.secret.
+    authorizationHeader: ""
+  compaction:
+    tokenThreshold: 60000
+    eventRetentionSize: 16
+    summarizerModelConfig: llmd-vllm-config
+
+github:
+  # true: render a dedicated RemoteMCPServer authenticated with the
+  #   organization PAT (templates/github-organization.yaml).
+  # false: reuse the cluster's shared GitHub MCP (github.sharedServer).
+  private: true
+  sharedServer: github-mcp
+  secret:
+    name: mcp-secrets
+    # Defaults to GITHUB_PAT_ORGANIZATION when private, else
+    # GITHUB_PERSONAL_ACCESS_TOKEN. Used by MCP, egress and custom harness git.
+    key: ""
+  mcp:
+    # Defaults to <agent name>-github-mcp.
+    name: ""
+    url: https://api.githubcopilot.com/mcp/
+    timeout: 120s
+  readTools:
+    - get_file_contents
+    - search_code
+    - search_repositories
+    - search_issues
+    - search_pull_requests
+    - list_branches
+    - list_commits
+    - get_commit
+    - list_issues
+    - issue_read
+    - list_pull_requests
+    - pull_request_read
+  write:
+    enabled: true
+    requireApproval: false
+    tools:
+      - create_branch
+      - push_files
+      - create_or_update_file
+      - create_pull_request
+      - update_pull_request
+      - add_issue_comment
+      - pull_request_review_write
+
+# Additional shared RemoteMCPServers bound to the agent.
+mcpServers:
+  - name: context7
+    tools:
+      - resolve-library-id
+      - query-docs
+  - name: firecrawl
+    tools:
+      - firecrawl_search
+      - firecrawl_scrape
+  - name: kb-mcp-read
+    tools:
+      - kb_search
+      - kb_get_document
+
+egress:
+  origins:
+    - https://mcp.context7.com
+    - http://kagent-tools.ai.svc.cluster.local:8084
+    - http://kb-retrieval.ai.svc.cluster.local:3000
+    - http://firecrawl-mcp.automation.svc.cluster.local:3000
+    - http://vllm-selfhosted.ai.svc.cluster.local:8000
+    - https://registry.npmjs.org
+    - https://nodejs.org
+
+# AgentTemplate from the knowledge-tree chart; harvests vendor docs into the tree.
+documentationAgent:
+  enabled: false
+  templateName: documentation
+  # Its tools run in this agent's sandbox.
+  egressOrigins:
+    - http://kb-ingest.ai.svc.cluster.local:3000
+
+plugin:
+  # Digest-pinned linux/amd64 image manifest (NOT the index digest).
+  oci: ""
+  skills:
+    - plan-change
+    - scope-change
+    - implement-change
+    - verify-change
+    - review-change
+    - record-deviation
+    - github-repo-explore

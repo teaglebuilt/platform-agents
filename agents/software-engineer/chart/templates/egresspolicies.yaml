@@ -2,8 +2,10 @@
 apiVersion: api.kagent.dev/v1alpha3
 kind: EgressPolicy
 metadata:
-  name: software-engineer
+  name: {{ include "software-engineer.name" . }}
   namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "software-engineer.labels" . | nindent 4 }}
 spec:
   destinations:
     - origin: https://github.com
@@ -12,14 +14,14 @@ spec:
         header: Authorization
         prefix: "Bearer "
         secretKeyRef:
-          name: mcp-secrets
-          key: GITHUB_PAT_ORGANIZATION
+          name: {{ .Values.github.secret.name }}
+          key: {{ include "software-engineer.githubSecretKey" . }}
     - origin: https://api.githubcopilot.com
-    - origin: https://mcp.context7.com
-    - origin: http://kagent-tools.ai.svc.cluster.local:8084
-    - origin: http://kb-retrieval.ai.svc.cluster.local:3000
-    - origin: http://firecrawl-mcp.automation.svc.cluster.local:3000
-    - origin: http://vllm-selfhosted.ai.svc.cluster.local:8000
-    - origin: http://kb-ingest.ai.svc.cluster.local:3000
-    - origin: https://registry.npmjs.org
-    - origin: https://nodejs.org
+    {{- range .Values.egress.origins }}
+    - origin: {{ . }}
+    {{- end }}
+    {{- if .Values.documentationAgent.enabled }}
+    {{- range .Values.documentationAgent.egressOrigins }}
+    - origin: {{ . }}
+    {{- end }}
+    {{- end }}
