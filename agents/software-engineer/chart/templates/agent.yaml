@@ -1,0 +1,18 @@
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: software-engineer
+  namespace: {{ .Release.Namespace }}
+  labels:
+    ai.homelab/cost-owner: homelab
+    app.kubernetes.io/name: software-engineer
+    app.kubernetes.io/part-of: homelab
+spec:
+  template:
+    ref:
+      name: software-engineer
+  harnessRef:
+    name: {{ .Values.harness.name }}
+  egressPolicyRefs:
+    - name: software-engineer
