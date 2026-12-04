@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/teaglebuilt/platform-agents/learning/contracts/event.schema.json",
+  "title": "agent.execution.completed",
+  "description": "One terminal agent execution, emitted by the eval harness and ingested by n8n workflow A (agent-learning-capture). run_id, task_id, context_id and trace_id are distinct identifiers and are never inferred from 'the newest' anything.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "event_type",
+    "occurred_at",
+    "run_id",
+    "agent",
+    "namespace",
+    "repository",
+    "agent_revision",
+    "eval_suite",
+    "eval_case",
+    "eval_set_sha256",
+    "started_at",
+    "finished_at",
+    "task_id",
+    "context_id",
+    "trace_id",
+    "task_state",
+    "failed_stage",
+    "evaluation",
+    "verification",
+    "artifacts"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "event_id": { "type": "string", "format": "uuid", "description": "Idempotency key." },
+    "event_type": { "const": "agent.execution.completed" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "run_id": { "type": "string", "format": "uuid" },
+    "agent": { "type": "string", "minLength": 1 },
+    "namespace": { "type": "string", "minLength": 1 },
+    "repository": { "type": "string", "minLength": 1 },
+    "agent_revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "value"],
+      "description": "What was evaluated. 'source_git' is the repo commit of the harness and eval set, not proof of what is deployed; 'oci_digest' arrives once agent charts are published by digest (ADR 0001 gap 3).",
+      "properties": {
+        "kind": { "enum": ["source_git", "oci_digest"] },
+        "value": { "type": "string", "minLength": 1 },
+        "dirty": { "type": "boolean" }
+      }
+    },
+    "model": { "type": ["string", "null"] },
+    "eval_suite": { "type": "string", "minLength": 1 },
+    "eval_case": { "type": "string", "minLength": 1 },
+    "eval_set_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "started_at": { "type": "string", "format": "date-time" },
+    "finished_at": { "type": "string", "format": "date-time" },
+    "task_id": { "type": ["string", "null"] },
+    "context_id": { "type": ["string", "null"] },
+    "trace_id": { "type": ["string", "null"], "pattern": "^[0-9a-f]{32}$" },
+    "task_state": {
+      "description": "A2A terminal state, or null when invoke never got a task back.",
+      "enum": [
+        "TASK_STATE_COMPLETED",
+        "TASK_STATE_FAILED",
+        "TASK_STATE_CANCELED",
+        "TASK_STATE_REJECTED",
+        null
+      ]
+    },
+    "failed_stage": {
+      "description": "The first harness stage that failed, or null when every stage ran.",
+      "enum": ["invoke", "export", "score", "assert", null]
+    },
+    "evaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "metrics"],
+      "description": "agentevals trace scoring (gate 1). 'missing' means no score.json was produced.",
+      "properties": {
+        "status": { "enum": ["passed", "failed", "error", "missing"] },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "score", "status"],
+            "properties": {
+              "name": { "type": "string" },
+              "score": { "type": ["number", "null"] },
+              "status": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "verifier", "evidence_uri"],
+      "description": "Independent outcome verification (gate 2). Only an external verifier with evidence may set 'passed'; the agent's own answer never can.",
+      "properties": {
+        "status": { "enum": ["passed", "failed", "unknown"] },
+        "verifier": { "type": ["string", "null"] },
+        "evidence_uri": { "type": ["string", "null"] }
+      },
+      "if": { "properties": { "status": { "const": "passed" } } },
+      "then": {
+        "properties": {
+          "verifier": { "type": "string", "minLength": 1 },
+          "evidence_uri": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_dir", "trace_sha256", "score_sha256"],
+      "description": "Local artifacts only; sanitized copies go to object storage in a later milestone.",
+      "properties": {
+        "run_dir": { "type": "string" },
+        "trace_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "score_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" }
+      }
+    }
+  }
+}

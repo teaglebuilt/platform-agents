@@ -18,10 +18,11 @@ uv run pytest           # run tests
 | --- | --- | --- |
 | SRE Agent | [`agents/sre-agent/`](./agents/sre-agent/README.md) | Homelab SRE team (kagent): root lead plus specialist subagents for k8s, observability, and Cilium |
 | Research Agent | [`agents/research-agent/`](./agents/research-agent/README.md) | Research agent |
-| Architect | [`agents/architect/`](./agents/architect/README.md) | Architecture agent |
+| Architect | [`agents/solutions-architect/`](./agents/solutions-architect/README.md) | Architecture agent |
 | Innovation Agent | [`agents/innovation-agent/`](./agents/innovation-agent/README.md) | Innovation agent |
 | Workflow Agent | [`agents/workflow-agent/`](./agents/workflow-agent/README.md) | workflow agent for n8n |
 | Software Engineer Agent | [`agents/software-engineer/`](./agents/software-engineer/README.md) | general software engineering agent |
+| Computer Control | [`agents/computer-control/`](./agents/computer-control/README.md) | desktop agent |
 
 ## Plugins
 

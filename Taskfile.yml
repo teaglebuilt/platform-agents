@@ -1,0 +1,10 @@
+---
+version: "3"
+
+includes:
+  evals:
+    taskfile: .taskfiles/evals/Taskfile.yml
+    dir: .
+  learning:
+    taskfile: .taskfiles/learning/Taskfile.yml
+    dir: .

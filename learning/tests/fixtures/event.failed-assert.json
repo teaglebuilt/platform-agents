@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "event_id": "00000000-0000-4000-8000-000000000001",
+  "event_type": "agent.execution.completed",
+  "occurred_at": "2026-12-04T16:22:00Z",
+  "run_id": "00000000-0000-4000-8000-000000000002",
+  "agent": "solutions-architect",
+  "namespace": "ai",
+  "repository": "teaglebuilt/platform-agents",
+  "agent_revision": {
+    "kind": "source_git",
+    "value": "0000000000000000000000000000000000000000",
+    "dirty": false
+  },
+  "model": "vllm-selfhosted",
+  "eval_suite": "solutions-architect",
+  "eval_case": "qdrant-architecture",
+  "eval_set_sha256": "7c7ecda6a39fbc6b6da3d13c0aeb2539299a146d359e741ca86fbcb6925f03a6",
+  "started_at": "2026-12-04T16:21:00Z",
+  "finished_at": "2026-12-04T16:22:00Z",
+  "task_id": "task-fixture",
+  "context_id": "context-fixture",
+  "trace_id": "45b6d9ed0062ddb3c73d782f3b3beb68",
+  "task_state": "TASK_STATE_COMPLETED",
+  "failed_stage": "assert",
+  "evaluation": {
+    "status": "failed",
+    "metrics": [
+      {
+        "name": "tool_trajectory_avg_score",
+        "score": 0.0,
+        "status": "FAILED"
+      }
+    ]
+  },
+  "verification": {
+    "status": "unknown",
+    "verifier": null,
+    "evidence_uri": null
+  },
+  "artifacts": {
+    "run_dir": "/fixtures/run",
+    "trace_sha256": "f9d145b3d38ef56d3637986953bfd7602c6ca6c5127ab0a7cc877bc69c380e77",
+    "score_sha256": "6d51a99d2b4bed6273caba5a81bbcd3ac15eb2552461d6e437af69286b58d4f5"
+  }
+}

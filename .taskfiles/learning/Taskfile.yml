@@ -1,0 +1,91 @@
+---
+version: "3"
+
+# Improvement loop, M0/M1 (homelab/.ai/stories/improvement-loop.md, ADR 0001 option 1).
+# Turns a finished eval RUN_DIR into an agent.execution.completed event and sends
+# it to n8n workflow A (agent-learning-capture).
+
+vars:
+  SCHEMA: '{{.ROOT_DIR}}/learning/contracts/event.schema.json'
+  # Unset = events are written to RUN_DIR but not sent.
+  # n8n workflow A: http://n8n.homelab.internal/webhook/agent-learning-capture
+  LEARNING_WEBHOOK_URL: '{{.LEARNING_WEBHOOK_URL | default ""}}'
+
+tasks:
+  event:
+    desc: Build RUN_DIR/event.json from an eval run (complete or partial) and validate it
+    requires:
+      vars: [RUN_DIR]
+    vars:
+      SUITE:
+        sh: jq -r .eval_suite '{{.RUN_DIR}}/run.json'
+      FAILED_STAGE: '{{.FAILED_STAGE | default ""}}'
+    cmds:
+      - |
+        EVALS_DIR='{{.ROOT_DIR}}/agents/{{.SUITE}}/evals' \
+        FAILED_STAGE='{{.FAILED_STAGE}}' \
+        '{{.TASKFILE_DIR}}/build-event.sh' '{{.RUN_DIR}}'
+      - task: validate
+        vars: { EVENT: '{{.RUN_DIR}}/event.json' }
+
+  validate:
+    desc: Validate an event file against learning/contracts/event.schema.json
+    requires:
+      vars: [EVENT]
+    cmds:
+      - uv run --project '{{.ROOT_DIR}}' --frozen check-jsonschema --schemafile '{{.SCHEMA}}' '{{.EVENT}}'
+
+  emit:
+    desc: Send RUN_DIR/event.json to the capture webhook (needs LEARNING_WEBHOOK_URL/SECRET)
+    requires:
+      vars: [RUN_DIR]
+    status:
+      # Nothing to do when no webhook is configured; the event stays in RUN_DIR.
+      - test -z '{{.LEARNING_WEBHOOK_URL}}'
+    cmds:
+      - LEARNING_WEBHOOK_URL='{{.LEARNING_WEBHOOK_URL}}' '{{.TASKFILE_DIR}}/emit-event.sh' '{{.RUN_DIR}}'
+
+  ingest:
+    desc: Build, validate and send the event for an existing RUN_DIR
+    requires:
+      vars: [RUN_DIR]
+    cmds:
+      - task: event
+        vars: { RUN_DIR: '{{.RUN_DIR}}', FAILED_STAGE: '{{.FAILED_STAGE}}' }
+      - task: emit
+        vars: { RUN_DIR: '{{.RUN_DIR}}' }
+
+  migrate:
+    desc: Apply pending learning/migrations (DATABASE_URL = agent_learning owner role)
+    preconditions:
+      - sh: test -n "$DATABASE_URL"
+        msg: DATABASE_URL must be exported (agent_learning owner role)
+    cmds:
+      # DATABASE_URL carries a password: read it from the environment, never echo it.
+      - cmd: uv run --project '{{.ROOT_DIR}}' --frozen python '{{.ROOT_DIR}}/learning/migrate.py' up
+        silent: true
+
+  migrate:status:
+    desc: Show applied and pending learning migrations
+    preconditions:
+      - sh: test -n "$DATABASE_URL"
+        msg: DATABASE_URL must be exported (agent_learning owner role)
+    cmds:
+      # DATABASE_URL carries a password: read it from the environment, never echo it.
+      - cmd: uv run --project '{{.ROOT_DIR}}' --frozen python '{{.ROOT_DIR}}/learning/migrate.py' status
+        silent: true
+
+  set-key:
+    desc: Store the webhook HMAC key in Postgres (needs DATABASE_URL and LEARNING_WEBHOOK_SECRET)
+    preconditions:
+      - sh: test -n "$DATABASE_URL"
+        msg: DATABASE_URL must be exported (agent_learning owner role)
+    cmds:
+      # DATABASE_URL carries a password: read it from the environment, never echo it.
+      - cmd: uv run --project '{{.ROOT_DIR}}' --frozen python '{{.ROOT_DIR}}/learning/migrate.py' set-key
+        silent: true
+
+  test:
+    desc: Contract and migration tests for learning/
+    cmds:
+      - uv run --project '{{.ROOT_DIR}}' --frozen python -m pytest '{{.ROOT_DIR}}/learning/tests' -q

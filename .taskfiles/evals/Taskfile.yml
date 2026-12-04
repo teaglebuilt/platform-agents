@@ -1,0 +1,144 @@
+---
+version: "3"
+
+# Eval harness: invoke (A2A) → export (agentevals OTLP) → score → assert.
+# Relocated from homelab/platform/ai/.taskfiles/evals (ADR 0001, option 1).
+#
+# SUITE is the agent directory under agents/ and defaults to AGENT.
+# Every step takes RUN_DIR explicitly; there is no shared last-run-dir pointer.
+
+vars:
+  EVAL_NAMESPACE: '{{.EVAL_NAMESPACE | default "ai"}}'
+  # A2A via HTTPRoute: ai.homelab.internal/api → kagent-controller (strips /api).
+  KAGENT_ENDPOINT: '{{.KAGENT_ENDPOINT | default "http://ai.homelab.internal/api"}}'
+  # AgentEvals UI/API (OTLP session export). Distinct from kagent A2A.
+  AGENTEVALS_URL: '{{.AGENTEVALS_URL | default "http://evals.homelab.internal"}}'
+  EXPORT_TIMEOUT_SECS: '{{.EXPORT_TIMEOUT_SECS | default "180"}}'
+  # When false, assert only checks telemetry/metrics exist (smoke), not PASSED.
+  REQUIRE_PASS: '{{.REQUIRE_PASS | default "true"}}'
+  RUNS_DIR: '{{.ROOT_DIR}}/.eval-runs'
+  SUITE: '{{.SUITE | default .AGENT}}'
+  EVALS_DIR: '{{.ROOT_DIR}}/agents/{{.SUITE}}/evals'
+  # The repo venv's agentevals, pinned in pyproject.toml to the chart version.
+  AGENTEVALS: '{{.AGENTEVALS | default (print "uv run --project " .ROOT_DIR " --frozen agentevals")}}'
+
+tasks:
+  invoke:
+    desc: Execute one eval case via A2A into RUN_DIR (no kagent CLI)
+    requires:
+      vars: [AGENT, CASE, RUN_DIR]
+    preconditions:
+      - sh: command -v jq >/dev/null && command -v curl >/dev/null && command -v uuidgen >/dev/null
+        msg: "jq, curl and uuidgen are required on PATH"
+      - sh: test -f '{{.EVALS_DIR}}/eval_set.json'
+        msg: "Eval set missing: {{.EVALS_DIR}}/eval_set.json"
+      - sh: curl -sf --max-time 3 '{{.KAGENT_ENDPOINT}}/readyz' >/dev/null || curl -sf --max-time 3 '{{.KAGENT_ENDPOINT}}/' >/dev/null
+        msg: "KAGENT_ENDPOINT {{.KAGENT_ENDPOINT}} not reachable (HTTPRoute ai.homelab.internal/api or port-forward localhost:8083)"
+    cmds:
+      - |
+        EVALS_DIR='{{.EVALS_DIR}}' \
+        RUN_DIR='{{.RUN_DIR}}' \
+        EVAL_NAMESPACE='{{.EVAL_NAMESPACE}}' \
+        KAGENT_ENDPOINT='{{.KAGENT_ENDPOINT}}' \
+        '{{.TASKFILE_DIR}}/invoke.sh' '{{.AGENT}}' '{{.SUITE}}' '{{.CASE}}'
+
+  export:
+    desc: Poll agentevals for the exact session and export OTLP JSON into RUN_DIR
+    requires:
+      vars: [RUN_DIR]
+    preconditions:
+      - sh: test -f '{{.RUN_DIR}}/session-id'
+        msg: "{{.RUN_DIR}}/session-id missing; run evals:invoke first"
+      - sh: curl -sf --max-time 5 '{{.AGENTEVALS_URL}}/api/health' >/dev/null
+        msg: "AGENTEVALS_URL {{.AGENTEVALS_URL}} not reachable"
+    cmds:
+      - |
+        EVALS_DIR='{{.EVALS_DIR}}' \
+        AGENTEVALS_URL='{{.AGENTEVALS_URL}}' \
+        TIMEOUT_SECS='{{.EXPORT_TIMEOUT_SECS}}' \
+        '{{.TASKFILE_DIR}}/export-trace.sh' '{{.RUN_DIR}}'
+
+  score:
+    desc: Score a captured OTLP trace with agentevals (writes score.json beside it)
+    requires:
+      vars: [SUITE, TRACE]
+    preconditions:
+      - sh: '{{.AGENTEVALS}} --version >/dev/null'
+        msg: "agentevals not runnable via '{{.AGENTEVALS}}' (run uv sync)"
+      - sh: test -f '{{.TRACE}}'
+        msg: "Trace file not found: {{.TRACE}}"
+      - sh: test -f '{{.EVALS_DIR}}/eval_set.json'
+        msg: "Eval set missing: {{.EVALS_DIR}}/eval_set.json"
+    cmds:
+      - |
+        set -euo pipefail
+        trace="$(cd "$(dirname '{{.TRACE}}')" && pwd)/$(basename '{{.TRACE}}')"
+        score_out="$(dirname "$trace")/score.json"
+        # Run from the suite evals dir so relative evaluator paths resolve.
+        (
+          cd '{{.EVALS_DIR}}'
+          {{.AGENTEVALS}} run "$trace" \
+            --eval-set './eval_set.json' \
+            --config './eval_config.yaml' \
+            --output json
+        ) | tee "$score_out"
+        echo "Score: $score_out"
+
+  assert:
+    desc: Fail-closed check of score.json (telemetry + optional PASSED)
+    requires:
+      vars: [SCORE]
+    cmds:
+      - REQUIRE_PASS='{{.REQUIRE_PASS}}' '{{.TASKFILE_DIR}}/assert-score.sh' '{{.SCORE}}'
+
+  run:
+    desc: invoke → export → score → assert for one case, then build (and send) the learning event
+    requires:
+      vars: [AGENT, CASE]
+    cmds:
+      - |
+        set -uo pipefail
+        mkdir -p '{{.RUNS_DIR}}'
+        run_dir="$(mktemp -d '{{.RUNS_DIR}}/{{.SUITE}}-XXXXXXXX')"
+        echo "RUN_DIR=${run_dir}"
+        # Stop at the first failing stage, but always record the event so a
+        # failed run reaches the learning loop as evidence instead of vanishing.
+        failed=''
+        task evals:invoke AGENT='{{.AGENT}}' SUITE='{{.SUITE}}' CASE='{{.CASE}}' RUN_DIR="$run_dir" || failed=invoke
+        [ -z "$failed" ] && { task evals:export SUITE='{{.SUITE}}' RUN_DIR="$run_dir" || failed=export; }
+        [ -z "$failed" ] && { task evals:score SUITE='{{.SUITE}}' TRACE="${run_dir}/trace.otlp.json" || failed=score; }
+        [ -z "$failed" ] && { task evals:assert SCORE="${run_dir}/score.json" REQUIRE_PASS='{{.REQUIRE_PASS}}' || failed=assert; }
+        if [ -f "${run_dir}/run.json" ]; then
+          task learning:ingest RUN_DIR="$run_dir" FAILED_STAGE="$failed" || echo "WARN: learning event not recorded" >&2
+        fi
+        if [ -n "$failed" ]; then
+          echo "FAILED at stage: ${failed} (${run_dir})" >&2
+          exit 1
+        fi
+
+  offline:
+    desc: Re-grade an existing OTLP trace without invoking the agent
+    requires:
+      vars: [SUITE, TRACE]
+    cmds:
+      - task: score
+        vars:
+          SUITE: '{{.SUITE}}'
+          TRACE: '{{.TRACE}}'
+      - REQUIRE_PASS='{{.REQUIRE_PASS}}' '{{.TASKFILE_DIR}}/assert-score.sh' "$(dirname '{{.TRACE}}')/score.json"
+
+  all:
+    desc: Run every eval_id in a suite (fresh session and RUN_DIR per case)
+    requires:
+      vars: [AGENT]
+    cmds:
+      - |
+        set -euo pipefail
+        while IFS= read -r case_id; do
+          echo "=== CASE ${case_id} ==="
+          task evals:run \
+            AGENT='{{.AGENT}}' \
+            SUITE='{{.SUITE}}' \
+            CASE="$case_id" \
+            REQUIRE_PASS='{{.REQUIRE_PASS}}'
+        done < <(jq -r '.eval_cases[].eval_id' '{{.EVALS_DIR}}/eval_set.json')
