@@ -15,7 +15,7 @@ Improvement-loop records (ADR 0001 option 1, `homelab/.ai/stories/improvement-lo
 task evals:run AGENT=… CASE=…
   invoke → export → score → assert     (stops at the first failing stage)
   learning:event  → RUN_DIR/event.json  (always; validated against the schema)
-  learning:emit   → HMAC POST to n8n agent-learning-capture  (only if LEARNING_WEBHOOK_URL is set)
+  learning:emit   → HMAC POST to n8n agent-learning-capture  (secret read from the cluster unless exported)
 n8n workflow A → SELECT agent_learning.ingest_signed(raw_body, ts, sig)
                  (homelab/platform/automation/workflows/agent-learning/capture.json)
 ```
