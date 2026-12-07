@@ -13,6 +13,12 @@ resolution-markers = [
     "python_full_version < '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
+[manifest]
+members = [
+    "evalkit",
+    "platform-agents",
+]
+
 [[package]]
 name = "absl-py"
 version = "2.5.1"
@@ -591,6 +597,25 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/d3/38/af70d7ab1ae9d4da450eeec1fa3918940a5fafb9055e934af8d6eb0c2313/et_xmlfile-2.0.0.tar.gz", hash = "sha256:dab3f4764309081ce75662649be815c4c9081e88f0837825f90fd28317d4da54", size = 17234 }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c1/8b/5fe2cc11fee489817272089c4203e679c63b570a5aaeb18d852ae3cbba6a/et_xmlfile-2.0.0-py3-none-any.whl", hash = "sha256:7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa", size = 18059 },
+]
+
+[[package]]
+name = "evalkit"
+version = "0.1.0"
+source = { editable = "packages/evalkit" }
+dependencies = [
+    { name = "agentevals-evaluator-sdk" },
+    { name = "google-adk" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "agentevals-evaluator-sdk", specifier = "==0.2.0" },
+    { name = "google-adk", specifier = ">=2.16,<3" },
+    { name = "pydantic", specifier = ">=2" },
+    { name = "pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]
@@ -2067,6 +2092,9 @@ wheels = [
 name = "platform-agents"
 version = "0.1.0"
 source = { virtual = "." }
+dependencies = [
+    { name = "evalkit" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -2080,6 +2108,7 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [{ name = "evalkit", editable = "packages/evalkit" }]
 
 [package.metadata.requires-dev]
 dev = [

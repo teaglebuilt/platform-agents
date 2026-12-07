@@ -19,3 +19,5 @@ htmlcov/
 # Eval run artifacts (raw traces, responses)
 .eval-runs/*
 !.eval-runs/.gitkeep
+# Generated from agents/*/evals/cases by `task evals:compile` (ADR 0002)
+agents/*/evals/eval_set.json

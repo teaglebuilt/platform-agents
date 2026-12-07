@@ -1,4 +1,4 @@
-# Run correlation
+# Correlation
 
 Every eval run carries five identifiers. Each one is created by a different system;
 this page says where each comes from and how to get from one to the others.

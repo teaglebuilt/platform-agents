@@ -43,6 +43,9 @@ prompt="$(jq -er --arg id "$CASE" '
 
 mkdir -p "$RUN_DIR"
 run_dir="$RUN_DIR"
+# Snapshot the eval set this run used: eval_set.json is generated and gitignored,
+# so the run folder is the record that export/score/learning hash and replay.
+cp "$eval_set" "$run_dir/eval_set.json"
 printf '%s\n' "$EVAL_USER" >"$run_dir/user-id"
 # Run identity for the learning event (run_id is ours; A2A/OTel IDs are recorded separately).
 jq -n \

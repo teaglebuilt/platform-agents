@@ -74,6 +74,8 @@ def partial_run(tmp_path: Path) -> Path:
     """A RUN_DIR where invoke failed before any A2A task came back."""
     run_dir = tmp_path / "run"
     run_dir.mkdir()
+    # invoke.sh snapshots the compiled eval set before calling the agent.
+    (run_dir / "eval_set.json").write_text('{"eval_set_id": "x", "eval_cases": []}\n')
     (run_dir / "run.json").write_text(
         json.dumps(
             {

@@ -1,0 +1,2 @@
+
+I need a solution where I can update a repo and not have to update all the workflows across the github repositories that are callers of a workflow from within the repo of the github app. Instead, I want to update the repo of the github app once and have all callers be able to have that update without me having to edit the workflow file in every repository that uses it.

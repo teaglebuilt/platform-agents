@@ -27,7 +27,9 @@ sha_or_empty() { [[ -s "$1" ]] && shasum -a 256 "$1" | awk '{print $1}' || true;
 context_id="$(read_or_empty "${RUN_DIR}/session-id")"
 task_id="$(read_or_empty "${RUN_DIR}/task-id")"
 task_state="$(read_or_empty "${RUN_DIR}/task-state")"
-eval_set_sha256="$(sha_or_empty "${EVALS_DIR}/eval_set.json")"
+# The run's own snapshot (invoke.sh), else the suite's current compiled set.
+eval_set_sha256="$(sha_or_empty "${RUN_DIR}/eval_set.json")"
+[[ -n "$eval_set_sha256" ]] || eval_set_sha256="$(sha_or_empty "${EVALS_DIR}/eval_set.json")"
 
 repo_dir="$(git -C "$EVALS_DIR" rev-parse --show-toplevel)"
 git_sha="$(git -C "$repo_dir" rev-parse HEAD)"

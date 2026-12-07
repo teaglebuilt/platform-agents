@@ -2,16 +2,6 @@
 
 Shared agents across the platform and reusable agent factories and tools.
 
-## Workspace
-
-This repo is a [uv](https://docs.astral.sh/uv/) monorepo. Python packages live under `packages/`.
-
-```sh
-uv sync                 # install workspace + lockfile
-uv sync --frozen        # CI / Docker (exact lockfile versions)
-uv run pytest           # run tests
-```
-
 ## Agents
 
 | Name | Path | Description |
@@ -30,8 +20,12 @@ uv run pytest           # run tests
 | --- | --- | --- |
 | software-factory | [`plugins/software-factory/`](./plugins/software-factory/README.md) | for repeatable software team generation |
 
-## Packages
+## Workspace
 
-| Package | Path | Description |
-| --- | --- | --- |
-| valuator | [`packages/valuator/`](./packages/valuator/) | Shared valuation utilities |
+This repo is a [uv](https://docs.astral.sh/uv/) monorepo. Python packages live under `packages/`.
+
+```sh
+uv sync                 # install workspace + lockfile
+uv sync --frozen        # CI / Docker (exact lockfile versions)
+uv run pytest           # run tests
+```

@@ -58,7 +58,7 @@ def make_run(runs: Path, name: str, response: dict | None) -> str:
 def resend(runs: Path, url: str, *args: str) -> subprocess.CompletedProcess:
     env = {**os.environ, "LEARNING_WEBHOOK_URL": url, "LEARNING_WEBHOOK_SECRET": "x" * 32}
     return subprocess.run(
-        [str(RESEND), str(runs), *args], env=env, capture_output=True, text=True
+        [str(RESEND), str(runs), *args], env=env, capture_output=True, text=True, check=False
     )
 
 

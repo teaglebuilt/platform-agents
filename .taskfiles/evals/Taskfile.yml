@@ -23,8 +23,22 @@ vars:
   AGENTEVALS: '{{.AGENTEVALS | default (print "uv run --project " .ROOT_DIR " --frozen agentevals")}}'
 
 tasks:
+  compile:
+    desc: Compile agents/<SUITE>/evals/cases into eval_set.json (all suites when SUITE is unset)
+    cmds:
+      - uv run --project '{{.ROOT_DIR}}' --frozen evalkit compile --root '{{.ROOT_DIR}}' {{if .SUITE}}'{{.EVALS_DIR}}'{{end}}
+
+  check:
+    desc: Compile every suite in memory, then run the spec tests (no cluster)
+    cmds:
+      - uv run --project '{{.ROOT_DIR}}' --frozen evalkit compile --root '{{.ROOT_DIR}}' --check
+      - uv run --project '{{.ROOT_DIR}}' --frozen python -m pytest -q -m spec '{{.ROOT_DIR}}/packages/evalkit/tests'
+
   invoke:
     desc: Execute one eval case via A2A into RUN_DIR (no kagent CLI)
+    deps:
+      - task: compile
+        vars: { SUITE: '{{.SUITE}}' }
     requires:
       vars: [AGENT, CASE, RUN_DIR]
     preconditions:
@@ -60,6 +74,9 @@ tasks:
 
   score:
     desc: Score a captured OTLP trace with agentevals (writes score.json beside it)
+    deps:
+      - task: compile
+        vars: { SUITE: '{{.SUITE}}' }
     requires:
       vars: [SUITE, TRACE]
     preconditions:
@@ -129,6 +146,9 @@ tasks:
 
   all:
     desc: Run every eval_id in a suite (fresh session and RUN_DIR per case)
+    deps:
+      - task: compile
+        vars: { SUITE: '{{.SUITE}}' }
     requires:
       vars: [AGENT]
     cmds:

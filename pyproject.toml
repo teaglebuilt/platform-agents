@@ -3,7 +3,13 @@ name = "platform-agents"
 version = "0.1.0"
 description = "Shared agents across the platform and reusable agent factories and tools"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = ["evalkit"]
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+evalkit = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -21,9 +27,18 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-testpaths = ["agents", "learning/tests"]
+testpaths = ["agents", "packages", "learning/tests"]
+# ADR 0002 layers. The default run is offline and deterministic.
+addopts = "-m 'not live and not judge'"
+markers = [
+    "spec: eval suites compile, validate and match the agent's tool bindings",
+    "evaluator: unit tests for code evaluators",
+    "offline: replay committed trace fixtures through agentevals",
+    "live: calls a deployed agent over A2A (needs the cluster)",
+    "judge: LLM-as-judge rubrics (needs a model)",
+]
 
 [tool.ruff]
 target-version = "py314"
 line-length = 100
-src = ["agents"]
+src = ["agents", "packages/*/src", "learning"]

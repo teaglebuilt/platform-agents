@@ -1,0 +1,6 @@
+tools:
+- name: kb_search
+  args:
+    query: Qdrant architecture
+    k: 8
+    source_type: tree

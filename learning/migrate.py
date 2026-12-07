@@ -1,13 +1,3 @@
-"""Apply learning/migrations in order and manage the webhook signing key.
-
-    uv run python learning/migrate.py up          # DATABASE_URL: owner role
-    uv run python learning/migrate.py status
-    uv run python learning/migrate.py set-key     # + LEARNING_WEBHOOK_SECRET [LEARNING_WEBHOOK_KEY_ID]
-
-Each file runs once; its sha256 is recorded, and an applied file that changed
-afterwards is an error rather than a silent re-run.
-"""
-
 import hashlib
 import os
 import sys

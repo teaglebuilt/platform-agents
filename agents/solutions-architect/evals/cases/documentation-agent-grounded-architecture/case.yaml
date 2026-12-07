@@ -1,0 +1,23 @@
+# Queries are worded by the agent, so match what they must contain; the files it
+# has to read are fixed by the prompt's URLs.
+tools:
+- name: kb_search
+  args:
+    query: {$contains: documentation}
+    source_type: tree
+- name: search_code
+  args:
+    query: {$regex: 'repo:teaglebuilt/knowledge-tree'}
+- name: search_code
+  args:
+    query: {$regex: 'repo:teaglebuilt/homelab'}
+- name: get_file_contents
+  args:
+    owner: teaglebuilt
+    repo: knowledge-tree
+    path: {$regex: '^kb/mcp_retrieval/'}
+- name: get_file_contents
+  args:
+    owner: teaglebuilt
+    repo: homelab
+    path: platform/ai/kubernetes/agents/scraping-service-agent.yaml

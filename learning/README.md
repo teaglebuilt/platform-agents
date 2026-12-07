@@ -33,9 +33,9 @@ n8n workflow A → SELECT agent_learning.ingest_signed(raw_body, ts, sig)
 task learning:ingest RUN_DIR=.eval-runs/<id>   # rebuild + send an existing run's event
 task learning:resend                           # resend every run the webhook never accepted (DRY_RUN=true lists them)
 task learning:test                             # contract tests
-LEARNING_TEST_DATABASE_URL=postgresql://… task learning:test   # + migration tests (needs pgcrypto, e.g. postgres:16)
-DATABASE_URL=postgresql://agent_learning:…@…/agent_learning task learning:migrate
-DATABASE_URL=… LEARNING_WEBHOOK_SECRET=… task learning:set-key
+task learning:test   # + migration tests (needs pgcrypto, e.g. postgres:16)
+task learning:migrate
+task learning:set-key
 ```
 
 Deploy runbook: `homelab/platform/automation/workflows/agent-learning/README.md`.

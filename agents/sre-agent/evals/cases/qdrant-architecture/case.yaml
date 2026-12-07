@@ -1,0 +1,6 @@
+# Copied from solutions-architect; not an SRE scenario (KNOWN_GAPS).
+tools:
+- name: kb_search
+  args:
+    query: Qdrant architecture
+    k: 8

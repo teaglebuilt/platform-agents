@@ -98,9 +98,13 @@ span_names="$(jq -r '
 
 git_sha="$(git -C "${EVALS_DIR:-.}" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 eval_set_hash='unknown'
-if [[ -n "${EVALS_DIR:-}" && -f "${EVALS_DIR}/eval_set.json" ]]; then
-  eval_set_hash="$(shasum -a 256 "${EVALS_DIR}/eval_set.json" | awk '{print $1}')"
-fi
+# Prefer the snapshot invoke.sh took; the suite's eval_set.json is regenerated.
+for eval_set in "${RUN_DIR}/eval_set.json" "${EVALS_DIR:-}/eval_set.json"; do
+  if [[ -f "$eval_set" ]]; then
+    eval_set_hash="$(shasum -a 256 "$eval_set" | awk '{print $1}')"
+    break
+  fi
+done
 
 jq -nc \
   --arg sessionId "$eval_session_id" \
