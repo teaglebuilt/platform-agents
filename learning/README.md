@@ -7,6 +7,7 @@ Improvement-loop records (ADR 0001 option 1, `homelab/.ai/stories/improvement-lo
 | `contracts/event.schema.json` | `agent.execution.completed`, emitted once per eval run, pass or fail |
 | `migrations/` | `agent_learning` schema; `ingest_event(jsonb)` (idempotent on `event_id`); `ingest_signed(body, ts, sig)` checks the HMAC in Postgres |
 | `migrate.py` | Applies migrations once each (drift-checked) and stores the webhook key |
+| `CORRELATION.md` | How `run_id`, `context_id`, `task_id`, `trace_id` and `event_id` link runs, traces, logs and rows |
 | `tests/` | Contract tests; migration tests run when `LEARNING_TEST_DATABASE_URL` points at a throwaway database |
 
 ## Flow
@@ -30,6 +31,7 @@ n8n workflow A → SELECT agent_learning.ingest_signed(raw_body, ts, sig)
 
 ```bash
 task learning:ingest RUN_DIR=.eval-runs/<id>   # rebuild + send an existing run's event
+task learning:resend                           # resend every run the webhook never accepted (DRY_RUN=true lists them)
 task learning:test                             # contract tests
 LEARNING_TEST_DATABASE_URL=postgresql://… task learning:test   # + migration tests (needs pgcrypto, e.g. postgres:16)
 DATABASE_URL=postgresql://agent_learning:…@…/agent_learning task learning:migrate

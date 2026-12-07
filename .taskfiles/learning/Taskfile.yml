@@ -35,16 +35,26 @@ tasks:
     requires:
       vars: [RUN_DIR]
     cmds:
-      # Fetched here, not as a var, so other learning tasks don't call kubectl.
-      - cmd: |
-          set -euo pipefail
-          if [ -z "${LEARNING_WEBHOOK_SECRET:-}" ]; then
-            LEARNING_WEBHOOK_SECRET="$(kubectl --context '{{.LEARNING_KUBE_CONTEXT}}' -n data \
-              get secret agent-learning-webhook -o jsonpath='{.data.secret}' | base64 -d)"
-          fi
-          LEARNING_WEBHOOK_URL='{{.LEARNING_WEBHOOK_URL}}' \
-          LEARNING_WEBHOOK_SECRET="$LEARNING_WEBHOOK_SECRET" \
-            '{{.TASKFILE_DIR}}/emit-event.sh' '{{.RUN_DIR}}'
+      # The secret is fetched when sending, not as a var, so other learning
+      # tasks don't call kubectl; silent so the command line is never echoed.
+      - cmd: >-
+          LEARNING_WEBHOOK_URL='{{.LEARNING_WEBHOOK_URL}}'
+          LEARNING_KUBE_CONTEXT='{{.LEARNING_KUBE_CONTEXT}}'
+          '{{.TASKFILE_DIR}}/with-webhook-secret.sh'
+          '{{.TASKFILE_DIR}}/emit-event.sh' '{{.RUN_DIR}}'
+        silent: true
+
+  resend:
+    desc: Resend every eval run whose event the webhook never accepted (DRY_RUN=true to list)
+    vars:
+      RUNS_DIR: '{{.RUNS_DIR | default (print .ROOT_DIR "/.eval-runs")}}'
+      DRY_RUN: '{{.DRY_RUN | default "false"}}'
+    cmds:
+      - cmd: >-
+          LEARNING_WEBHOOK_URL='{{.LEARNING_WEBHOOK_URL}}'
+          LEARNING_KUBE_CONTEXT='{{.LEARNING_KUBE_CONTEXT}}'
+          '{{.TASKFILE_DIR}}/with-webhook-secret.sh'
+          '{{.TASKFILE_DIR}}/resend-events.sh' '{{.RUNS_DIR}}' {{if eq .DRY_RUN "true"}}--dry-run{{end}}
         silent: true
 
   ingest:
