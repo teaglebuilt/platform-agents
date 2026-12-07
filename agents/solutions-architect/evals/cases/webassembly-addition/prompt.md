@@ -1,0 +1,1 @@
+How can we use web assembly and spin services to build out rag operations in knowledge-tree. Refer to knowledge-tree repo for source code. https://github.com/teaglebuilt/knowledge-tree

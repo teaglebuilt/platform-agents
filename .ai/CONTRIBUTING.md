@@ -1,3 +1,14 @@
+# CONTRIBUTING.md
+
+## Workspace
+
+This repo is a [uv](https://docs.astral.sh/uv/) monorepo. Python packages live under `packages/`.
+
+```sh
+uv sync                 # install workspace + lockfile
+uv sync --frozen        # CI / Docker (exact lockfile versions)
+uv run pytest           # run tests
+```
 
 ## Tooling Requirements
 

@@ -20,12 +20,8 @@ Shared agents across the platform and reusable agent factories and tools.
 | --- | --- | --- |
 | software-factory | [`plugins/software-factory/`](./plugins/software-factory/README.md) | for repeatable software team generation |
 
-## Workspace
+## Packages
 
-This repo is a [uv](https://docs.astral.sh/uv/) monorepo. Python packages live under `packages/`.
-
-```sh
-uv sync                 # install workspace + lockfile
-uv sync --frozen        # CI / Docker (exact lockfile versions)
-uv run pytest           # run tests
-```
+| Plugin | Path | Description |
+| --- | --- | --- |
+| evalkit | [`packages/evalkit/`](./packages/evalkit/README.md) | custom evalution configuration and global common evaluators |

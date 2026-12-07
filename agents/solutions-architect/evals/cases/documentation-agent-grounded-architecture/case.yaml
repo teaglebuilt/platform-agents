@@ -1,5 +1,4 @@
-# Queries are worded by the agent, so match what they must contain; the files it
-# has to read are fixed by the prompt's URLs.
+---
 tools:
 - name: kb_search
   args:
