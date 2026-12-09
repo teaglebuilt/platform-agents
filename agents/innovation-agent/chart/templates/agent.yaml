@@ -38,87 +38,21 @@ spec:
         tools:
           - k8s_get_resources
           - k8s_get_events
-    {{- if .Values.agents.k8s }}
+    {{- if .Values.agents.research-agent }}
     - subAgent:
-        name: k8s
+        name: research-agent
         description: >-
-          Kubernetes workloads, nodes, events, RBAC and manifests — the state
-          or shape of any Kubernetes resource.
+          research agent description
         templateRef:
-          name: k8s-agent
+          name: research-agent
     {{- end }}
-    {{- if .Values.agents.prometheus }}
+    {{- if .Values.agents.data-agent }}
     - subAgent:
-        name: prometheus
+        name: data-agent
         description: >-
-          Prometheus metrics and PromQL — rates, error ratios, latency
-          percentiles, saturation, capacity. Any numerical or threshold
-          question.
+          data agent description
         templateRef:
-          name: prometheus-agent
-    {{- end }}
-    {{- if .Values.agents.loki }}
-    - subAgent:
-        name: loki
-        description: >-
-          Loki logs and LogQL — why something failed, log volume, error
-          patterns, and recovering a trace_id from a log line.
-        templateRef:
-          name: loki-agent
-    {{- end }}
-    {{- if .Values.agents.tempo }}
-    - subAgent:
-        name: tempo
-        description: >-
-          Tempo traces and TraceQL — where in a request path time is spent,
-          slow or failing spans, service dependencies, expanding a trace_id.
-        templateRef:
-          name: tempo-agent
-    {{- end }}
-    {{- if .Values.agents.grafana }}
-    - subAgent:
-        name: grafana
-        description: >-
-          Grafana's own config — dashboards, datasources, alert rules,
-          incidents, on-call. Not for running queries.
-        templateRef:
-          name: grafana-agent
-    {{- end }}
-    {{- if .Values.agents.opentelemetry }}
-    - subAgent:
-        name: opentelemetry
-        description: >-
-          OpenTelemetry collector pipelines — telemetry missing, delayed or
-          malformed, as distinct from an unhealthy backend.
-        templateRef:
-          name: opentelemetry-agent
-    {{- end }}
-    {{- if .Values.agents.kgateway }}
-    - subAgent:
-        name: kgateway
-        description: >-
-          Gateway API and kgateway ingress — north-south routing, listener
-          conflicts, unresolved backends, ReferenceGrants. Not pod-to-pod.
-        templateRef:
-          name: kgateway-agent
-    {{- end }}
-    {{- if .Values.agents.ciliumDebug }}
-    - subAgent:
-        name: cilium-debug
-        description: >-
-          Cilium datapath — pod-to-pod connectivity failures and policy drops:
-          endpoints, identities, IP cache, BPF maps, FQDN, encryption.
-        templateRef:
-          name: cilium-debug-agent
-    {{- end }}
-    {{- if .Values.agents.ciliumManager }}
-    - subAgent:
-        name: cilium-manager
-        description: >-
-          Cilium as a component — version and daemon status, ClusterMesh
-          peering, BGP, Hubble. Cross-cluster reachability.
-        templateRef:
-          name: cilium-manager-agent
+          name: data-agent
     {{- end }}
 ---
 apiVersion: api.kagent.dev/v1alpha3

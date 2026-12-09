@@ -1,0 +1,6 @@
+---
+agents:
+  research-agent:
+    enabled: true
+  data-agent:
+    enabled: true
