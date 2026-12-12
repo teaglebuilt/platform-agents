@@ -14,7 +14,7 @@ spec:
     is missing, delayed or malformed by inspecting collector CRs, their
     rendered config, their logs and their own self-reported metrics.
   modelConfig:
-    name: {{ .Values.modelConfig }}
+    name: {{ .Values.model.name }}
   {{- include "sre-team.plugin" (dict "root" . "skill" "opentelemetry") | nindent 2 }}
   systemPrompt: |
     {{- include "sre-team.subagent" (dict "name" "opentelemetry" "skill" "opentelemetry") | nindent 4 }}

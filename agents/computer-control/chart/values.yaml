@@ -1,0 +1,5 @@
+---
+model:
+  name: devbot-anthropic
+# Harness CR (runtime). evals:deploy overrides it to match MODEL.
+harness: kagent

@@ -14,7 +14,7 @@ spec:
     daemon status, ClusterMesh peering between the two clusters, BGP peers and
     routes, Hubble, and service and feature configuration.
   modelConfig:
-    name: {{ .Values.modelConfig }}
+    name: {{ .Values.model.name }}
   {{- include "sre-team.plugin" (dict "root" . "skill" "cilium-manager") | nindent 2 }}
   systemPrompt: |
     {{- include "sre-team.subagent" (dict "name" "cilium-manager" "skill" "cilium-manager") | nindent 4 }}

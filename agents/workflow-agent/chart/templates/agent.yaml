@@ -12,6 +12,6 @@ spec:
     ref:
       name: workflow-agent
   harnessRef:
-    name: kagent
+    name: {{ .Values.harness }}
   egressPolicyRefs:
     - name: workflow-agent-github

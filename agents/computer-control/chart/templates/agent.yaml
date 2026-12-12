@@ -9,7 +9,7 @@ metadata:
 spec:
   description: A development assistant agent with full computer control capabilities via desktop environment
   modelConfig:
-    name: devbot-anthropic
+    name: {{ .Values.model.name }}
   systemPrompt: |
     You are devbot, a development assistant agent with full computer control capabilities.
 
@@ -55,4 +55,4 @@ spec:
     ref:
       name: devbot
   harnessRef:
-    name: kagent
+    name: {{ .Values.harness }}

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "innovation-agent",
+  "version": "0.1.0",
+  "description": "Invention workflow for the innovation agent: invent, validate-idea and mint-expert.",
+  "license": "MIT",
+  "keywords": ["kagent", "invention", "multi-agent"]
+}

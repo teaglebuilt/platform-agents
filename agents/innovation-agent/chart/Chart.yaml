@@ -1,6 +1,6 @@
 apiVersion: v2
 name: innovation-agent
-version: 0.1.0
+version: 0.2.0
 appVersion: "1.0"
-description: innovation agent
+description: Invention orchestrator (port of the local /invent skill)
 type: application

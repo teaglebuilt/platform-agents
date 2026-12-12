@@ -1,6 +1,58 @@
 ---
-agents:
-  research-agent:
-    enabled: true
-  data-agent:
-    enabled: true
+model:
+  # Orchestrator, decomposer and synthesis. ModelConfig name (evals: MODEL=...).
+  name: llmd-vllm-config
+  # Router is a classification job; a cheaper model is fine. Empty = model.name.
+  routerName: ""
+  # Minted and generic domain experts. Empty = model.name.
+  expertName: ""
+
+# Harness CR (runtime). evals:deploy overrides it to match MODEL.
+harness: kagent
+builtinPrompts: kagent-builtin-prompts
+
+plugin:
+  # Digest-pinned ref from: task push-plugin PLUGIN=innovation-agent
+  oci: ""
+
+mcp:
+  kb: kb-mcp-read
+  github: github-mcp
+  firecrawl: firecrawl
+  context7: context7
+
+# Where mint-expert opens PRs that add chart/experts/<name>.md.
+registryRepo:
+  owner: teaglebuilt
+  name: platform-agents
+  baseBranch: master
+  expertsPath: agents/innovation-agent/chart/experts
+
+# Minting writes to GitHub; every write call needs operator approval
+# (the local skill's "show the spec, wait for approval" rule).
+mint:
+  enabled: true
+  requireApproval: true
+
+# AgentTemplates owned by other releases in this namespace, routable as experts.
+# Same fields as chart/experts/*.md frontmatter, plus templateName.
+externalExperts:
+  - name: solutions-architect
+    templateName: solutions-architect
+    description: >-
+      Software and infrastructure architecture for this homelab and its
+      developer platform: system design, pattern selection, tradeoffs, ADRs.
+      Software only; not a hardware expert.
+    domains: [architecture, system-design, pattern-selection, software-architecture]
+    aliases: [software-design, platform-architecture]
+    origin: chart solutions-architect
+
+egress:
+  origins:
+    - https://github.com
+    - https://api.github.com
+    - https://api.githubcopilot.com
+    - https://mcp.context7.com
+    - http://kb-mcp-read.ai.svc.cluster.local:3000
+    - http://firecrawl-mcp.automation.svc.cluster.local:3000
+    - http://vllm-selfhosted.ai.svc.cluster.local:8000

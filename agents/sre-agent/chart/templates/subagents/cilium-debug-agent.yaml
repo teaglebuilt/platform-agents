@@ -14,7 +14,7 @@ spec:
     connectivity failures and policy drops through endpoint health,
     identities, IP cache, BPF maps, FQDN cache and packet capture.
   modelConfig:
-    name: {{ .Values.modelConfig }}
+    name: {{ .Values.model.name }}
   {{- include "sre-team.plugin" (dict "root" . "skill" "cilium-debug") | nindent 2 }}
   systemPrompt: |
     {{- include "sre-team.subagent" (dict "name" "cilium-debug" "skill" "cilium-debug") | nindent 4 }}

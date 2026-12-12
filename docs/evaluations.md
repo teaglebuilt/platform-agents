@@ -9,18 +9,26 @@ evaluators, pytest layers) in `homelab/.ai/adr/`.
 ## How a run works
 
 ```text
-task evals:run AGENT=<agent> CASE=<case-id>
+task evals:run AGENT=<agent> CASE=<case-id> [MODEL=<alias>] [HARNESS=kagent|claude]
+  deploy   only with MODEL: helm template + apply        → Agent on that model and harness
   compile  cases/ → eval_set.json                       (evalkit)
   invoke   A2A SendMessage to kagent                    → RUN_DIR/response.json, session-id, task-id
   export   agentevals session for that exact context id → RUN_DIR/trace.otlp.json
   score    agentevals run with eval_config.yaml          → RUN_DIR/score.json
-  assert   every metric PASSED (fail closed)
+  assert   every metric PASSED (fail closed)             → RESULT <case> PASSED | FAILED | ERROR(<stage>)
   learning event.json → n8n agent-learning-capture      (always, even when a stage fails)
 ```
 
 - Each run gets its own `RUN_DIR` under `.eval-runs/` (gitignored); nothing is shared between runs.
 - A stage failure stops the pipeline, but the learning event is still built and sent, so failed
   runs reach the improvement loop as evidence. See [Learning](../learning/docs/index.md).
+- A case that is scored and misses a metric is a **result**, not an error: it prints
+  `RESULT <case> FAILED`, still sends its learning event, and the task exits 0. Pipeline errors
+  (`deploy`, `invoke`, `export`, `score`, or a score with no traces or metrics) print
+  `ERROR(<stage>)` and exit non-zero. `STRICT=true` makes a FAILED case exit non-zero too (CI).
+- `evals:all` runs every case even when earlier ones fail or error, then prints a summary table
+  with `passed=`, `failed=` and `errors=` counts. It exits non-zero only on errors, or on any
+  failure with `STRICT=true`.
 - `export` only takes the agentevals session whose id equals the A2A `contextId`. It never falls
   back to the newest session.
 
@@ -32,6 +40,7 @@ Endpoints (override with the same-named variables):
 | `AGENTEVALS_URL` | `http://evals.homelab.internal` | agentevals UI and OTLP export (internal only) |
 | `EVAL_NAMESPACE` | `ai` | namespace of the agent under test |
 | `REQUIRE_PASS` | `true` | `false` only checks that telemetry and metrics exist |
+| `STRICT` | `false` | `true` exits non-zero when a case FAILED, not only on pipeline errors |
 
 ## Suite layout
 
@@ -186,11 +195,55 @@ prefer `tool_contract` unless exact arguments are the point.
 ## Running
 
 ```sh
-task evals:run AGENT=solutions-architect CASE=qdrant-architecture   # one case, live
-task evals:all AGENT=solutions-architect                            # every case in the suite
+task evals:run AGENT=solutions-architect CASE=qdrant-architecture   # whatever is deployed
+task evals:all AGENT=solutions-architect MODEL=opus                 # redeploy on opus, then every case
+task evals:all AGENT=solutions-architect MODEL=opus HARNESS=claude  # same model, Claude runtime
+task evals:deploy AGENT=solutions-architect MODEL=vllm              # deploy only, no cases
 task evals:offline SUITE=solutions-architect \
   TRACE=.eval-runs/<run>/trace.otlp.json                            # re-score a saved trace
 ```
+
+### Choosing the model and harness
+
+Without `MODEL`, a run evaluates the agent exactly as deployed. With `MODEL`, `evals:deploy`
+first renders `agents/<SUITE>/chart` with `--set model.name=<ModelConfig>` and
+`--set harness=<Harness>`, applies it, and waits for the Agent to be Ready. `evals:all` deploys
+once, then runs every case.
+
+`MODEL` is an alias or a ModelConfig name, passed through as-is when it is not an alias:
+
+| `MODEL` | ModelConfig |
+| --- | --- |
+| `vllm` | `llmd-vllm-config` (self-hosted vLLM, OpenAI chat-completions API) |
+| `opus` | `claude-opus-5-gateway` |
+| `sonnet` | `claude-sonnet-5-5-gateway` |
+| `haiku` | `claude-haiku-5-5` |
+
+The model and the runtime are separate settings. A ModelConfig is only the completion endpoint;
+the Harness is the runtime that runs the agent loop, tools, sub-agents and history compaction.
+`HARNESS` picks the runtime, and `deploy.sh` resolves it to a Harness CR whose compaction model
+is the model under test, so one run never mixes two models:
+
+| `HARNESS` | `MODEL` | Harness CR | Compaction |
+| --- | --- | --- | --- |
+| `kagent` (default) | `vllm` | `kagent` (shared) | vLLM, 22000 tokens |
+| `kagent` | any other | `kagent-<ModelConfig>`, cloned from `kagent` | that ModelConfig, `COMPACTION_TOKENS` (150000) |
+| `claude` | Anthropic ModelConfig | `claude` | the Claude runtime's own |
+| `claude` | non-Anthropic | refused | |
+
+The clone copies the live `kagent` Harness (image, substrate, memory, env) and changes only the
+summarizer and its token threshold. It is labelled `app.kubernetes.io/part-of: evals` and reused
+by later runs. Compare models on the same `HARNESS`; changing `HARNESS` changes the runtime too.
+
+Every chart reads `.Values.model.name` for its ModelConfig and `.Values.harness` for its
+`harnessRef`; a new agent chart must do the same to support `MODEL`.
+
+`run.json` records the ModelConfig and Harness that served the run, read back from the cluster
+(best effort; skipped when `kubectl` is unavailable). The learning event's `model` comes from the
+trace's `gen_ai` spans, not from `run.json`.
+
+ArgoCD self-heal reverts the deploy to the chart's pinned values on its next sync. Disable
+self-heal for the app, or finish the run before the next sync.
 
 Re-scoring a saved trace is the fastest way to try a changed expectation or evaluator config: no
 agent call, no cluster.
@@ -199,7 +252,7 @@ A run directory contains:
 
 | File | From | What |
 | --- | --- | --- |
-| `run.json` | invoke | `run_id`, agent, suite, case, start time |
+| `run.json` | invoke | `run_id`, agent, suite, case, start time, `model`, `harness` |
 | `eval_set.json` | invoke | the compiled eval set this run used (hashed into the learning event) |
 | `prompt.txt`, `response.json`, `response.txt` | invoke | what was sent and returned |
 | `session-id`, `task-id`, `task-state` | invoke | A2A context id, task id, terminal state |

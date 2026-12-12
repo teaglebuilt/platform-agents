@@ -14,7 +14,7 @@ spec:
     Inspects and modifies workloads, nodes, events and RBAC, reads pod logs,
     and applies or patches manifests.
   modelConfig:
-    name: {{ .Values.modelConfig }}
+    name: {{ .Values.model.name }}
   {{- include "sre-team.plugin" (dict "root" . "skill" "k8s") | nindent 2 }}
   systemPrompt: |
     {{- include "sre-team.subagent" (dict "name" "k8s" "skill" "k8s") | nindent 4 }}

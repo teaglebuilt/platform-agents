@@ -15,10 +15,9 @@ A JSON array of domain specs from the `solution-decomposer`:
 
 ## Procedure
 
-1. Read `~/.claude/skills/invent/references/agent-registry.md` to get the authoritative domain table.
-2. Glob `~/.claude/agents/*.md` and read frontmatter for any agents not listed in the registry (registry can drift behind the agent dir).
-3. For each input domain, match against `domains` and `aliases` columns. A match requires that the expert's stated coverage *includes* the requested deliverables — close-but-not-quite (e.g., `architect` for `pcb-design`) is a **miss**, not a match.
-4. Emit the partition. Be conservative: when in doubt, classify as `missing` — duplicating an agent is worse than minting a too-narrow one.
+1. Use the **Registry** table at the end of these instructions. It is rendered from the deployed chart, so it cannot drift from the experts the orchestrator can call.
+2. For each input domain, match against `domains` and `aliases` columns. A match requires that the expert's stated coverage *includes* the requested deliverables — close-but-not-quite (e.g., `architect` for `pcb-design`) is a **miss**, not a match.
+3. Emit the partition. Be conservative: when in doubt, classify as `missing` — duplicating an agent is worse than minting a too-narrow one.
 
 ## Output contract
 
@@ -30,7 +29,6 @@ Return only this JSON, wrapped in `<routing>...</routing>` tags:
     {
       "domain": "iot-firmware",
       "agent": "iot-expert",
-      "agent_file": ".claude/agents/iot-expert.md",
       "confidence": "high | medium",
       "rationale": "one line: why this agent fits"
     }
@@ -43,8 +41,8 @@ Return only this JSON, wrapped in `<routing>...</routing>` tags:
       "suggested_agent_name": "pcb-designer"
     }
   ],
-  "registry_drift": [
-    "agent files present but not in registry, or vice versa"
+  "near_misses": [
+    "domains where an expert came close; say what it lacks"
   ]
 }
 ```
@@ -58,5 +56,5 @@ Return only this JSON, wrapped in `<routing>...</routing>` tags:
 ## Never
 
 - Mint or write agent files. That is `mint-expert`'s job.
-- Hallucinate agents that aren't on disk. If unsure an agent exists, glob and check.
+- Hallucinate agents that are not in the Registry table.
 - Match generic-purpose agents (`developer`, `architect`) to specialist domains. They are fallbacks of last resort and should be flagged `medium` at best.

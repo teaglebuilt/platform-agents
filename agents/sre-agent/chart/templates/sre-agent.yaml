@@ -13,7 +13,7 @@ spec:
     health, incidents and observability questions. Triages, routes work to
     the specialist subagent that owns the signal, and synthesizes one answer.
   modelConfig:
-    name: {{ .Values.modelConfig }}
+    name: {{ .Values.model.name }}
   promptTemplate:
     dataSources:
       - name: {{ .Values.builtinPrompts }}

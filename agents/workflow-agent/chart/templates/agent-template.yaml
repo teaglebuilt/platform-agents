@@ -11,7 +11,7 @@ spec:
   description: >-
     Homelab n8n workflow architect. Research, design, validate, create, update, and verify n8n workflows using the live n8n MCP API.
   modelConfig:
-    name: llmd-vllm-config
+    name: {{ .Values.model.name }}
   promptTemplate:
     dataSources:
       - name: kagent-builtin-prompts

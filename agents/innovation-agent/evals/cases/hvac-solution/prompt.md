@@ -1,1 +1,1 @@
-Use kb_search with query 'Qdrant architecture' and k=8. Explain our current architecture, cite source paths, and do not modify resources.
+Invent a retrofit device that balances airflow room by room in a 1990s house with a single-zone forced-air HVAC system. It must work with the existing ducts, run from mains power at the register, and report temperatures to Home Assistant. Personal project, no need to validate the market. Do not mint new experts or open pull requests; if a domain has no expert, say so.

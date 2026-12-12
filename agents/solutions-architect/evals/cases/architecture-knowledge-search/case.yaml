@@ -2,6 +2,7 @@
 tools:
 - name: kb_search
   args:
-    query: Qdrant architecture
-    k: 8
+    # The prompt asks about knowledge-tree architecture; don't pin exact wording.
+    query: {$regex: '(?i)knowledge|architecture'}
+    k: {$any: true}
     source_type: tree

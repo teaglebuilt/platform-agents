@@ -1,0 +1,14 @@
+---
+# Subagents run in the orchestrator's sandbox, so their destinations are granted here.
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: innovation-agent
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "innovation.labels" . | nindent 4 }}
+spec:
+  destinations:
+    {{- range .Values.egress.origins }}
+    - origin: {{ . }}
+    {{- end }}

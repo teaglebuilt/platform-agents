@@ -14,7 +14,7 @@ spec:
     inspects spans to locate latency and errors in a request path, and reads
     Tempo's generated span metrics and service graphs from Prometheus.
   modelConfig:
-    name: {{ .Values.modelConfig }}
+    name: {{ .Values.model.name }}
   {{- include "sre-team.plugin" (dict "root" . "skill" "tempo") | nindent 2 }}
   systemPrompt: |
     {{- include "sre-team.subagent" (dict "name" "tempo" "skill" "tempo") | nindent 4 }}

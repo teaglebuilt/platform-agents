@@ -16,11 +16,34 @@ vars:
   EXPORT_TIMEOUT_SECS: '{{.EXPORT_TIMEOUT_SECS | default "180"}}'
   # When false, assert only checks telemetry/metrics exist (smoke), not PASSED.
   REQUIRE_PASS: '{{.REQUIRE_PASS | default "true"}}'
+  # A case that is scored and fails a metric is a result, not an error: run/all
+  # exit 0 and report FAILED. STRICT=true makes failed cases exit non-zero (CI).
+  # Pipeline errors (deploy, invoke, export, score, unusable score) always do.
+  STRICT: '{{.STRICT | default "false"}}'
   RUNS_DIR: '{{.ROOT_DIR}}/.eval-runs'
   SUITE: '{{.SUITE | default .AGENT}}'
   EVALS_DIR: '{{.ROOT_DIR}}/agents/{{.SUITE}}/evals'
   # The repo venv's agentevals, pinned in pyproject.toml to the chart version.
   AGENTEVALS: '{{.AGENTEVALS | default (print "uv run --project " .ROOT_DIR " --frozen agentevals")}}'
+  # MODEL selects the ModelConfig the agent chart renders as .Values.model.name.
+  # Known aliases map to ModelConfig names; anything else passes through verbatim.
+  # Empty MODEL leaves the deployed agent untouched.
+  MODEL: '{{.MODEL | default ""}}'
+  MODEL_CONFIG: >-
+    {{- $models := dict
+          "vllm" "llmd-vllm-config"
+          "opus" "claude-opus-5-gateway"
+          "sonnet" "claude-sonnet-5-5-gateway"
+          "haiku" "claude-haiku-5-5" -}}
+    {{- get $models .MODEL | default .MODEL -}}
+  # HARNESS picks the runtime: kagent (golang-adk, default) or claude (Anthropic
+  # models only). deploy.sh resolves it to a Harness CR whose compaction model
+  # matches MODEL, so the model under test is the only model in the run.
+  HARNESS: '{{.HARNESS | default "kagent"}}'
+  # Compaction threshold for cloned kagent-<ModelConfig> harnesses (vLLM keeps 22000).
+  COMPACTION_TOKENS: '{{.COMPACTION_TOKENS | default "150000"}}'
+  CHART_DIR: '{{.ROOT_DIR}}/agents/{{.SUITE}}/chart'
+  READY_TIMEOUT: '{{.READY_TIMEOUT | default "300s"}}'
 
 tasks:
   compile:
@@ -33,6 +56,25 @@ tasks:
     cmds:
       - uv run --project '{{.ROOT_DIR}}' --frozen evalkit compile --root '{{.ROOT_DIR}}' --check
       - uv run --project '{{.ROOT_DIR}}' --frozen python -m pytest -q -m spec '{{.ROOT_DIR}}/packages/evalkit/tests'
+
+  deploy:
+    desc: Deploy agents/<SUITE>/chart with MODEL (vllm|opus|sonnet|haiku|<ModelConfig>) on HARNESS (kagent|claude)
+    requires:
+      vars: [AGENT, MODEL]
+    preconditions:
+      - sh: command -v helm >/dev/null && command -v kubectl >/dev/null && command -v jq >/dev/null
+        msg: "helm, kubectl and jq are required on PATH"
+      - sh: test -f '{{.CHART_DIR}}/Chart.yaml'
+        msg: "Chart not found: {{.CHART_DIR}}/Chart.yaml"
+    cmds:
+      - echo "MODEL={{.MODEL}} -> ModelConfig {{.MODEL_CONFIG}}"
+      - |
+        EVAL_NAMESPACE='{{.EVAL_NAMESPACE}}' \
+        MODEL_CONFIG='{{.MODEL_CONFIG}}' \
+        HARNESS='{{.HARNESS}}' \
+        COMPACTION_TOKENS='{{.COMPACTION_TOKENS}}' \
+        READY_TIMEOUT='{{.READY_TIMEOUT}}' \
+        '{{.TASKFILE_DIR}}/deploy.sh' '{{.AGENT}}' '{{.CHART_DIR}}'
 
   invoke:
     desc: Execute one eval case via A2A into RUN_DIR (no kagent CLI)
@@ -121,17 +163,31 @@ tasks:
         # Stop at the first failing stage, but always record the event so a
         # failed run reaches the learning loop as evidence instead of vanishing.
         failed=''
-        task evals:invoke AGENT='{{.AGENT}}' SUITE='{{.SUITE}}' CASE='{{.CASE}}' RUN_DIR="$run_dir" || failed=invoke
+        verdict=''
+        {{if .MODEL}}task evals:deploy AGENT='{{.AGENT}}' SUITE='{{.SUITE}}' MODEL='{{.MODEL}}' HARNESS='{{.HARNESS}}' || failed=deploy{{end}}
+        [ -z "$failed" ] && { task evals:invoke AGENT='{{.AGENT}}' SUITE='{{.SUITE}}' CASE='{{.CASE}}' RUN_DIR="$run_dir" || failed=invoke; }
         [ -z "$failed" ] && { task evals:export SUITE='{{.SUITE}}' RUN_DIR="$run_dir" || failed=export; }
         [ -z "$failed" ] && { task evals:score SUITE='{{.SUITE}}' TRACE="${run_dir}/trace.otlp.json" || failed=score; }
-        [ -z "$failed" ] && { task evals:assert SCORE="${run_dir}/score.json" REQUIRE_PASS='{{.REQUIRE_PASS}}' || failed=assert; }
+        if [ -z "$failed" ]; then
+          rc=0
+          REQUIRE_PASS='{{.REQUIRE_PASS}}' '{{.TASKFILE_DIR}}/assert-score.sh' "${run_dir}/score.json" || rc=$?
+          case "$rc" in
+            0) verdict=PASSED ;;
+            2) verdict=FAILED; failed=assert ;;
+            *) failed=assert ;;
+          esac
+        fi
         if [ -f "${run_dir}/run.json" ]; then
           task learning:ingest RUN_DIR="$run_dir" FAILED_STAGE="$failed" || echo "WARN: learning event not recorded" >&2
         fi
-        if [ -n "$failed" ]; then
-          echo "FAILED at stage: ${failed} (${run_dir})" >&2
-          exit 1
-        fi
+        [ -z "$verdict" ] && verdict="ERROR(${failed})"
+        echo "RESULT {{.CASE}} ${verdict} ${run_dir}"
+        {{if .RESULTS_FILE}}printf '%s\t%s\t%s\n' '{{.CASE}}' "$verdict" "$run_dir" >>'{{.RESULTS_FILE}}'{{end}}
+        case "$verdict" in
+          PASSED) ;;
+          FAILED) [ '{{.STRICT}}' = true ] && exit 1 || true ;;
+          *) exit 1 ;;
+        esac
 
   offline:
     desc: Re-grade an existing OTLP trace without invoking the agent
@@ -142,7 +198,11 @@ tasks:
         vars:
           SUITE: '{{.SUITE}}'
           TRACE: '{{.TRACE}}'
-      - REQUIRE_PASS='{{.REQUIRE_PASS}}' '{{.TASKFILE_DIR}}/assert-score.sh' "$(dirname '{{.TRACE}}')/score.json"
+      - |
+        rc=0
+        REQUIRE_PASS='{{.REQUIRE_PASS}}' '{{.TASKFILE_DIR}}/assert-score.sh' "$(dirname '{{.TRACE}}')/score.json" || rc=$?
+        [ "$rc" -eq 2 ] && echo "RESULT FAILED" && { [ '{{.STRICT}}' = true ] && exit 1 || exit 0; }
+        exit "$rc"
 
   all:
     desc: Run every eval_id in a suite (fresh session and RUN_DIR per case)
@@ -153,12 +213,28 @@ tasks:
       vars: [AGENT]
     cmds:
       - |
-        set -euo pipefail
+        set -uo pipefail
+        {{if .MODEL}}task evals:deploy AGENT='{{.AGENT}}' SUITE='{{.SUITE}}' MODEL='{{.MODEL}}' HARNESS='{{.HARNESS}}' || exit 1{{end}}
+        results="$(mktemp)"
+        trap 'rm -f "$results"' EXIT
+        # Every case runs; one case's failure or error never stops the rest.
         while IFS= read -r case_id; do
           echo "=== CASE ${case_id} ==="
           task evals:run \
             AGENT='{{.AGENT}}' \
             SUITE='{{.SUITE}}' \
             CASE="$case_id" \
-            REQUIRE_PASS='{{.REQUIRE_PASS}}'
+            REQUIRE_PASS='{{.REQUIRE_PASS}}' \
+            STRICT=false \
+            RESULTS_FILE="$results" </dev/null || true
         done < <(jq -r '.eval_cases[].eval_id' '{{.EVALS_DIR}}/eval_set.json')
+        echo
+        echo "=== SUMMARY {{.SUITE}} ==="
+        column -t -s $'\t' "$results"
+        passed="$(grep -c $'\tPASSED\t' "$results" || true)"
+        failed="$(grep -c $'\tFAILED\t' "$results" || true)"
+        errors="$(grep -c $'\tERROR(' "$results" || true)"
+        echo "passed=${passed} failed=${failed} errors=${errors}"
+        [ "$errors" -gt 0 ] && exit 1
+        [ '{{.STRICT}}' = true ] && [ "$failed" -gt 0 ] && exit 1
+        exit 0

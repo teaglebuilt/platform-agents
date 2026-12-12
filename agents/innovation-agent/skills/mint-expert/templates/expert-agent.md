@@ -1,13 +1,9 @@
 ---
 name: {{AGENT_NAME}}
 description: {{ONE_PARAGRAPH — what this expert covers, when to use it, when NOT to use it. Should read like a triage rule, not a marketing blurb. Mention the domain slug and primary deliverables.}}
-tools:
-  - Read
-  - Grep
-  - Glob
-  - WebSearch
-  - WebFetch
-model: {{sonnet | opus}}
+domains: [{{DOMAIN_SLUG}}, {{MORE_DOMAIN_SLUGS}}]
+aliases: [{{SYNONYM_SLUGS}}]
+origin: minted-by-invent ({{YYYY_MM_DD}})
 ---
 
 # {{Expert Display Name}}

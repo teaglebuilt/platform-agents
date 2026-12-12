@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validate a minted agent file. Exits non-zero on any error, with a one-line reason on stderr.
+# Validate a minted expert file (chart/experts/<name>.md). Exits non-zero on any error, with a one-line reason on stderr.
 # Usage: validate-agent.sh /path/to/agent.md
 
 set -euo pipefail
@@ -22,7 +22,7 @@ if [[ -z "$frontmatter" ]]; then
 fi
 
 # Required keys
-for key in name description tools model; do
+for key in name description domains origin; do
   if ! grep -q "^${key}:" <<< "$frontmatter"; then
     echo "validate-agent: missing required frontmatter key '$key' in $file" >&2
     exit 1

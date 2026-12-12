@@ -14,7 +14,7 @@ spec:
     application-cluster Loki, measures log volume, extracts structured fields,
     and recovers trace IDs for correlation with Tempo.
   modelConfig:
-    name: {{ .Values.modelConfig }}
+    name: {{ .Values.model.name }}
   {{- include "sre-team.plugin" (dict "root" . "skill" "loki") | nindent 2 }}
   systemPrompt: |
     {{- include "sre-team.subagent" (dict "name" "loki" "skill" "loki") | nindent 4 }}

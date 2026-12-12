@@ -1,6 +1,5 @@
 ---
+# invent parity: Phase 1 then Phase 2, in order, before any expert work.
 tools:
-- name: kb_search
-  args:
-    query: Qdrant architecture
-    k: 8
+- name: solution-decomposer
+- name: capability-router

@@ -1,2 +1,28 @@
 ---
+# Shared evaluators: packages/evalkit/src/evalkit/evaluators (ADR 0002 phase 2).
 evaluators:
+  # Evals never mint: GitHub writes wait on operator approval and would hang the run.
+  - name: tool_policy
+    type: code
+    path: ../../../packages/evalkit/src/evalkit/evaluators/tool_policy.py
+    threshold: 1.0
+    config:
+      deny:
+        - create_branch
+        - push_files
+        - create_pull_request
+        - kb_store_document
+        - kb_ingest*
+        - k8s_*
+  # Expected calls from cases/*/case.yaml (extra calls allowed), and the prompt's
+  # rule that every kb_search passes k and a source_type.
+  - name: tool_contract
+    type: code
+    path: ../../../packages/evalkit/src/evalkit/evaluators/tool_contract.py
+    threshold: 1.0
+    config:
+      match: in_order
+      require_args:
+        kb_search:
+          k: {$any: true}
+          source_type: {$in: [tree, youtube]}

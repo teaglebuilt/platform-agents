@@ -1,4 +1,6 @@
 ---
+# Draft until prompt.md is written.
+draft: true
 tools:
 - name: kb_search
   args:

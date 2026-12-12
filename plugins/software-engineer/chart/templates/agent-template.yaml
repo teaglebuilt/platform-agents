@@ -13,7 +13,7 @@ spec:
   description: >-
     {{- .Values.agent.description | default (printf "Roadmap-driven software engineer for github.com/%s/%s. Continues the next incomplete item in %s, implements code and tests, fixes verification failures, and opens draft PRs." $owner $repo .Values.repository.roadmapPath) | nindent 4 }}
   modelConfig:
-    name: {{ .Values.model.configName }}
+    name: {{ .Values.model.name }}
   promptTemplate:
     dataSources:
       - name: kagent-builtin-prompts

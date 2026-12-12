@@ -11,7 +11,7 @@ spec:
   description: >-
     General Solutions Architect for software engineering and infrastructure.
   modelConfig:
-    name: claude-opus-5-gateway
+    name: {{ .Values.model.name }}
   promptTemplate:
     dataSources:
       - name: kagent-builtin-prompts
@@ -126,10 +126,15 @@ spec:
         - architect
         - github-repo-explore
   tools:
-    # Hands the conversation to the knowledge-tree documentation agent
-    # (AgentTemplate `documentation`, knowledge-tree chart). subAgent bindings
-    # resolve in this template's namespace only, so this release must be
-    # installed in the same namespace as knowledge-tree (`ai`).
+    {{- if .Values.researchAgent.enabled }}
+    - subAgent:
+        name: research-agent
+        description: >-
+          Expert at researching information at a deeper level across a variety of sources on the web.
+        templateRef:
+          name: research-agent
+    {{- end }}
+    {{- if .Values.documentationAgent.enabled }}
     - subAgent:
         name: documentation
         description: >-
@@ -140,6 +145,7 @@ spec:
           conversation and replies to the user with a JSON receipt.
         templateRef:
           name: documentation
+    {{- end }}
     - mcp:
         server:
           kind: RemoteMCPServer

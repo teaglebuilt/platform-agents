@@ -5,6 +5,10 @@ set -euo pipefail
 #
 # Usage: assert-score.sh <SCORE_JSON>
 # Optional: REQUIRE_PASS=false to allow quality failures while requiring metrics.
+#
+# Exit codes: 0 all metrics PASSED (or REQUIRE_PASS=false); 2 the agent was scored
+# and failed a metric (an eval result, not a pipeline error); 1 the score is
+# unusable (missing file, traces or metrics, or agentevals errors).
 
 SCORE="${1:?SCORE json path required}"
 REQUIRE_PASS="${REQUIRE_PASS:-true}"
@@ -28,7 +32,7 @@ if [[ "$REQUIRE_PASS" == "true" ]]; then
   if ! jq -e 'all(.traces[].metrics[]; .eval_status == "PASSED")' "$SCORE" >/dev/null; then
     echo "ASSERT FAIL: one or more metrics not PASSED" >&2
     jq -r '.traces[].metrics[] | [.metric_name, .score, .eval_status] | @tsv' "$SCORE" >&2
-    exit 1
+    exit 2
   fi
 fi
 

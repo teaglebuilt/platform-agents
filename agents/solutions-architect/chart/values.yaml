@@ -1,1 +1,11 @@
-{}
+---
+model:
+  # claude-opus-5-gateway, claude-haiku-5-5
+  name: llmd-vllm-config
+
+researchAgent:
+  enabled: false
+documentationAgent:
+  enabled: true
+# Harness CR (runtime). evals:deploy overrides it to match MODEL.
+harness: kagent

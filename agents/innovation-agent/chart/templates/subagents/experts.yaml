@@ -1,0 +1,43 @@
+{{- $root := . }}
+{{- $tools := include "innovation.expertTools" . }}
+---
+# Generic expert: runs a just-minted spec passed in the task, until its PR
+# merges and it is rendered below as its own AgentTemplate.
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: domain-expert
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: domain-expert
+    {{- include "innovation.labels" . | nindent 4 }}
+spec:
+  description: >-
+    Adopts the domain-expert spec passed in its task and answers as that
+    expert, following the spec's output contract.
+  modelConfig:
+    name: {{ .Values.model.expertName | default .Values.model.name }}
+  systemPrompt: |
+    {{- .Files.Get "prompts/domain-expert.md" | trimSuffix "\n" | nindent 4 }}
+  {{- $tools | nindent 2 }}
+{{- range (include "innovation.experts" . | fromYamlArray) }}
+{{- if .minted }}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: {{ .templateName }}
+  namespace: {{ $root.Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: {{ .templateName }}
+    {{- include "innovation.labels" $root | nindent 4 }}
+spec:
+  description: >-
+    {{- .description | nindent 4 }}
+  modelConfig:
+    name: {{ $root.Values.model.expertName | default $root.Values.model.name }}
+  systemPrompt: |
+    {{- .body | nindent 4 }}
+  {{- $tools | nindent 2 }}
+{{- end }}
+{{- end }}

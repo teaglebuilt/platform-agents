@@ -2,21 +2,21 @@
 agent:
   # Agent, AgentTemplate and EgressPolicy name. Defaults to the release name,
   # so one release per repository/agent type.
-  name: ""
+  name: "software-engineer"
   costOwner: homelab
   # Overrides the generated AgentTemplate description.
-  description: ""
+  description: "all batteries included software engineer. Empowered through the full software building lifecycle with a team of subagents and tools."
   # Repo-specific context appended after "You are ..." (stack, domain, rules).
   persona: ""
 
 repository:
-  owner: ""
-  name: ""
+  owner: "teaglebuilt"
+  name: "homelab"
   baseBranch: main
   roadmapPath: .ai/ROADMAP.md
 
 model:
-  configName: claude-haiku-5-5
+  name: claude-haiku-5-5
   contextTokens: 100000
   # Bound whole-file push_files tool arguments despite larger model context.
   maxPushLines: 400
@@ -26,13 +26,11 @@ model:
 # custom: render templates/harness.yaml with the settings below.
 harness:
   type: claude
-  # custom only. Defaults to <agent name>-harness.
-  name: ""
-  # custom only. Must serve /readyz on :8081 and run as 65532.
-  image: ""
+  name: software-engineer
+  image: ghcr.io/kagent-dev/kagent/claude-harness@sha256:111d28bc8552469b028d91ecd2352c9d44811aba07be12b1e6868db7948f904e
   workerPool: kagent-default
   snapshotLocation: s3://ate-snapshots/kagent/
-  memoryModelConfig: openai-embeddings
+  # memoryModelConfig: openai-embeddings
   git:
     # Offline helm template only; otherwise looked up from github.secret.
     authorizationHeader: ""

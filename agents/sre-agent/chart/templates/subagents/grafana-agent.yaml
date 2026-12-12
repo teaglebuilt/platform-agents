@@ -14,7 +14,7 @@ spec:
     datasource and alert-rule configuration, runs Sift investigations, and
     manages incidents and on-call.
   modelConfig:
-    name: {{ .Values.modelConfig }}
+    name: {{ .Values.model.name }}
   {{- include "sre-team.plugin" (dict "root" . "skill" "grafana") | nindent 2 }}
   systemPrompt: |
     {{- include "sre-team.subagent" (dict "name" "grafana" "skill" "grafana") | nindent 4 }}

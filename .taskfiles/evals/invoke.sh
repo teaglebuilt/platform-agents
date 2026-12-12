@@ -30,6 +30,18 @@ TIMEOUT_SECS="${TIMEOUT_SECS:-600}"
 # kagent >= 1.0 serves A2A 1.0; a missing header is treated as 0.3 and rejected.
 A2A_VERSION="${A2A_VERSION:-1.0}"
 
+# Record what actually served this run, read back from the cluster (best effort:
+# invoke itself only needs the A2A endpoint, not kubectl).
+MODEL_CONFIG=""
+HARNESS_NAME=""
+if command -v kubectl >/dev/null; then
+  HARNESS_NAME="$(kubectl get agent "$AGENT" -n "$EVAL_NAMESPACE" -o jsonpath='{.spec.harnessRef.name}' 2>/dev/null || true)"
+  template="$(kubectl get agent "$AGENT" -n "$EVAL_NAMESPACE" -o jsonpath='{.spec.template.ref.name}' 2>/dev/null || true)"
+  if [[ -n "$template" ]]; then
+    MODEL_CONFIG="$(kubectl get agenttemplate "$template" -n "$EVAL_NAMESPACE" -o jsonpath='{.spec.modelConfig.name}' 2>/dev/null || true)"
+  fi
+fi
+
 eval_set="${EVALS_DIR}/eval_set.json"
 if [[ ! -f "$eval_set" ]]; then
   echo "eval set not found: $eval_set" >&2
@@ -54,8 +66,10 @@ jq -n \
   --arg namespace "$EVAL_NAMESPACE" \
   --arg suite "$SUITE" \
   --arg case "$CASE" \
+  --arg model "$MODEL_CONFIG" \
+  --arg harness "$HARNESS_NAME" \
   --arg started_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  '{run_id: $run_id, agent: $agent, namespace: $namespace, eval_suite: $suite, eval_case: $case, started_at: $started_at}' \
+  '{run_id: $run_id, agent: $agent, namespace: $namespace, eval_suite: $suite, eval_case: $case, model: (if $model == "" then null else $model end), harness: (if $harness == "" then null else $harness end), started_at: $started_at}' \
   >"$run_dir/run.json"
 printf '%s\n' "$prompt" >"$run_dir/prompt.txt"
 

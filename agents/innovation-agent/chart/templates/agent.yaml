@@ -1,3 +1,4 @@
+{{- $experts := include "innovation.experts" . | fromYamlArray }}
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
@@ -6,53 +7,96 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     app.kubernetes.io/name: innovation-agent
-    {{- include "sre-team.labels" . | nindent 4 }}
+    {{- include "innovation.labels" . | nindent 4 }}
 spec:
   description: >-
-    innovate
+    Invention orchestrator for novel problems that span several specialist
+    domains. Optionally validates the idea, decomposes it into expertise
+    domains, routes each to an expert (minting one when none fits), and
+    synthesizes one design with its conflicts called out.
   modelConfig:
-    name: {{ .Values.modelConfig }}
+    name: {{ .Values.model.name }}
   promptTemplate:
     dataSources:
       - name: {{ .Values.builtinPrompts }}
         alias: builtin
-  {{- include "sre-team.plugin" (dict "root" . "skill" "sre-lead") | nindent 2 }}
   systemPrompt: |
-    {{- include "sre-team.preamble" . | nindent 4 }}
+    {{- include "innovation.preamble" . | nindent 4 }}
 
-    You are {{ `{{.AgentTemplateName}}` }}, a innovation agent.
+    You are {{ `{{.AgentTemplateName}}` }}, an invention orchestrator.
 
     {{- tpl (.Files.Get "prompts/system-prompt.md") . | trimSuffix "\n" | nindent 4 }}
   plugins:
     - source:
-        oci: ghcr.io/teaglebuilt/agent-plugin-innovation-agent@sha256:5700f149a82a3768e4c7cb6e1f00aad303ef6572040f42207ed7b43dd9791648
+        oci: {{ include "innovation.pluginOci" . }}
       skills:
-        - short-term-planning
-        - long-term-planning
+        - invent
         - validate-idea
+        {{- if .Values.mint.enabled }}
+        - mint-expert
+        {{- end }}
   tools:
+    - subAgent:
+        name: solution-decomposer
+        description: >-
+          Phase 1. Turns a raw problem statement into a JSON dependency graph
+          of expertise domains wrapped in <decomposition> tags.
+        templateRef:
+          name: solution-decomposer
+    - subAgent:
+        name: capability-router
+        description: >-
+          Phase 2. Partitions a JSON list of domains into matched experts and
+          missing domains, wrapped in <routing> tags. Read-only.
+        templateRef:
+          name: capability-router
+    - subAgent:
+        name: domain-expert
+        description: >-
+          Phase 4 fallback. Acts as the expert whose full spec you pass in the
+          task, for a just-minted expert that is not deployed yet.
+        templateRef:
+          name: domain-expert
+    {{- range $experts }}
+    - subAgent:
+        name: {{ .name }}
+        description: >-
+          {{- .description | nindent 10 }}
+        templateRef:
+          name: {{ .templateName }}
+    {{- end }}
     - mcp:
         server:
           kind: RemoteMCPServer
-          name: {{ .Values.mcp.tools }}
+          name: {{ .Values.mcp.firecrawl }}
         tools:
-          - k8s_get_resources
-          - k8s_get_events
-    {{- if .Values.agents.research-agent }}
-    - subAgent:
-        name: research-agent
-        description: >-
-          research agent description
-        templateRef:
-          name: research-agent
-    {{- end }}
-    {{- if .Values.agents.data-agent }}
-    - subAgent:
-        name: data-agent
-        description: >-
-          data agent description
-        templateRef:
-          name: data-agent
+          - firecrawl_search
+          - firecrawl_scrape
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: {{ .Values.mcp.kb }}
+        tools:
+          - kb_search
+          - kb_get_document
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: {{ .Values.mcp.github }}
+        tools:
+          - search_repositories
+          - search_code
+          - get_file_contents
+    {{- if .Values.mint.enabled }}
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: {{ .Values.mcp.github }}
+        tools:
+          - create_branch
+          - push_files
+          - create_pull_request
+        requireApproval: {{ .Values.mint.requireApproval }}
     {{- end }}
 ---
 apiVersion: api.kagent.dev/v1alpha3
@@ -62,7 +106,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     app.kubernetes.io/name: innovation-agent
-    {{- include "sre-team.labels" . | nindent 4 }}
+    {{- include "innovation.labels" . | nindent 4 }}
 spec:
   template:
     ref:
@@ -70,4 +114,4 @@ spec:
   harnessRef:
     name: {{ .Values.harness }}
   egressPolicyRefs:
-    - name: sre-team-egress-policies
+    - name: innovation-agent

@@ -1,0 +1,5 @@
+---
+model:
+  name: llmd-vllm-config
+# Harness CR (runtime). evals:deploy overrides it to match MODEL.
+harness: kagent

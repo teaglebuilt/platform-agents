@@ -1,0 +1,1 @@
+how do we get the results into agentevals ui without having to drop the trace file into the file upload? Should that not be required? If we click run history we should see all the aggregated results data.

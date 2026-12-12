@@ -14,7 +14,7 @@ spec:
     Gateway and HTTPRoute status, listener and hostname conflicts, backend
     resolution, cross-namespace ReferenceGrants and kgateway policies.
   modelConfig:
-    name: {{ .Values.modelConfig }}
+    name: {{ .Values.model.name }}
   {{- include "sre-team.plugin" (dict "root" . "skill" "kgateway") | nindent 2 }}
   systemPrompt: |
     {{- include "sre-team.subagent" (dict "name" "kgateway" "skill" "kgateway") | nindent 4 }}
