@@ -42,6 +42,8 @@ Endpoints (override with the same-named variables):
 | `REQUIRE_PASS` | `true` | `false` only checks that telemetry and metrics exist |
 | `STRICT` | `false` | `true` exits non-zero when a case FAILED, not only on pipeline errors |
 | `SCORER` | `server` | `local` scores with the agentevals CLI on this machine; nothing is recorded in agentevals |
+| `TIMEOUT_SECS` | `600` | budget for one agent run; invoke submits the message with `returnImmediately` and polls `GetTask`, then cancels the task when the budget runs out |
+| `BUSY_RETRY_SECS` | `300` | how long invoke retries while the agent is still busy with an earlier task |
 
 ## Suite layout
 
@@ -336,6 +338,9 @@ fail until the entry is removed, so the list can only shrink.
 | Symptom | Cause |
 | --- | --- |
 | `ERROR … no cases/ folder to compile` | the suite has an `eval_config.yaml` but no `cases/` yet |
+| `curl: (22) … error: 504` from invoke | a blocking A2A call outlived the gateway's route timeout (Cilium/Envoy, 15s by default); invoke now submits and polls, so update the checkout |
+| `KAGENT_SEND_NOT_ACCEPTED` | the agent is still running an earlier task (often one a gateway timeout orphaned); invoke retries for `BUSY_RETRY_SECS` |
+| task FAILED with `credit balance is too low` | the agent's Anthropic ModelConfig has no API credit; top up, or run with `MODEL=vllm` |
 | `version not supported` from kagent | A2A requests need `A2A-Version: 1.0` (`A2A_VERSION`, set by default) |
 | export times out | no agentevals session with the run's `contextId`: check the OTel collectors and that the agent exports traces |
 | `tool '<name>' not found` in a trace | the tool's MCP server was unavailable during the run (e.g. the server restarted), or the tool is not bound |

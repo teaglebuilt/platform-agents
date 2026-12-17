@@ -26,7 +26,14 @@ RUN_DIR="${RUN_DIR:?RUN_DIR required}"
 EVAL_NAMESPACE="${EVAL_NAMESPACE:-ai}"
 KAGENT_ENDPOINT="${KAGENT_ENDPOINT:-http://ai.homelab.internal/api}"
 EVAL_USER="${EVAL_USER:-eval@$(hostname -s 2>/dev/null || echo local).invalid}"
+# Whole-run budget. Each HTTP call is short: the message is submitted with
+# returnImmediately and the task polled, so gateway route timeouts (Cilium/Envoy
+# default 15s) never cut off a long agent run.
 TIMEOUT_SECS="${TIMEOUT_SECS:-600}"
+POLL_SECS="${POLL_SECS:-3}"
+# How long to retry while the agent is still busy with an earlier task
+# (KAGENT_SEND_NOT_ACCEPTED), e.g. one a previous case left running.
+BUSY_RETRY_SECS="${BUSY_RETRY_SECS:-300}"
 # kagent >= 1.0 serves A2A 1.0; a missing header is treated as 0.3 and rejected.
 A2A_VERSION="${A2A_VERSION:-1.0}"
 
@@ -75,48 +82,86 @@ printf '%s\n' "$prompt" >"$run_dir/prompt.txt"
 
 endpoint="${KAGENT_ENDPOINT%/}/agents/${EVAL_NAMESPACE}/${AGENT}"
 
+rpc() {
+  curl -sS --fail-with-body --max-time 30 \
+    -H 'Content-Type: application/json' \
+    -H "A2A-Version: ${A2A_VERSION}" \
+    -H "X-User-Id: ${EVAL_USER}" \
+    --data-binary @- \
+    "$endpoint"
+}
+
 send_message() {
   local text="$1"
-  local context_id="${2:-}"
-  local msg_id
-  msg_id="$(uuidgen | tr '[:upper:]' '[:lower:]')"
-
   jq -nc \
     --arg text "$text" \
-    --arg ctx "$context_id" \
-    --arg id "$msg_id" \
+    --arg id "$(uuidgen | tr '[:upper:]' '[:lower:]')" \
     --arg rid "$(uuidgen | tr '[:upper:]' '[:lower:]')" \
     '{
       jsonrpc: "2.0",
       id: $rid,
       method: "SendMessage",
       params: {
-        message: (
-          {
-            messageId: $id,
-            role: "ROLE_USER",
-            parts: [{ text: $text }]
-          }
-          + (if $ctx == "" then {} else { contextId: $ctx } end)
-        )
+        configuration: { returnImmediately: true },
+        message: { messageId: $id, role: "ROLE_USER", parts: [{ text: $text }] }
       }
-    }' | curl -sS --fail-with-body --max-time "$TIMEOUT_SECS" \
-      -H 'Content-Type: application/json' \
-      -H "A2A-Version: ${A2A_VERSION}" \
-      -H "X-User-Id: ${EVAL_USER}" \
-      --data-binary @- \
-      "$endpoint"
+    }' | rpc
+}
+
+rpc_task() {
+  local method="$1" task_id="$2"
+  jq -nc --arg m "$method" --arg id "$task_id" --arg rid "$(uuidgen | tr '[:upper:]' '[:lower:]')" \
+    '{jsonrpc: "2.0", id: $rid, method: $m, params: { id: $id }}' | rpc
+}
+
+is_terminal() {
+  case "$1" in
+    TASK_STATE_COMPLETED|TASK_STATE_FAILED|TASK_STATE_CANCELED|TASK_STATE_REJECTED|TASK_STATE_INPUT_REQUIRED|TASK_STATE_AUTH_REQUIRED) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 echo "POST ${endpoint}" >&2
-response="$(send_message "$prompt")"
-printf '%s\n' "$response" >"$run_dir/response.json"
+busy_deadline=$((SECONDS + BUSY_RETRY_SECS))
+while :; do
+  response="$(send_message "$prompt")"
+  reason="$(jq -r '[.error.data[]?.metadata.reason // empty] | first // empty' <<<"$response" 2>/dev/null || true)"
+  if [[ "$reason" == "KAGENT_SEND_NOT_ACCEPTED" && $SECONDS -lt $busy_deadline ]]; then
+    echo "agent busy with an earlier task; retrying in 10s" >&2
+    sleep 10
+    continue
+  fi
+  break
+done
 
 if jq -e '.error' >/dev/null 2>&1 <<<"$response"; then
+  printf '%s\n' "$response" >"$run_dir/response.json"
   echo "A2A error:" >&2
   jq . <<<"$response" >&2
   exit 1
 fi
+
+task_id="$(jq -er '.result.task.id // .result.id // empty' <<<"$response" || true)"
+task_state="$(jq -er '.result.task.status.state // empty' <<<"$response" || true)"
+if [[ -n "$task_id" ]] && ! is_terminal "$task_state"; then
+  echo "task ${task_id} ${task_state}; polling every ${POLL_SECS}s (timeout ${TIMEOUT_SECS}s)" >&2
+  deadline=$((SECONDS + TIMEOUT_SECS))
+  while ! is_terminal "$task_state"; do
+    if [[ $SECONDS -ge $deadline ]]; then
+      echo "timed out after ${TIMEOUT_SECS}s in ${task_state}; cancelling task ${task_id}" >&2
+      rpc_task CancelTask "$task_id" >/dev/null 2>&1 || true
+      break
+    fi
+    sleep "$POLL_SECS"
+    # A transient poll failure is retried on the next tick; the deadline bounds it.
+    polled="$(rpc_task GetTask "$task_id" 2>/dev/null || true)"
+    if jq -e '.result.status.state' >/dev/null 2>&1 <<<"$polled"; then
+      response="$(jq -c '{jsonrpc, id, result: {task: .result}}' <<<"$polled")"
+      task_state="$(jq -r '.result.task.status.state' <<<"$response")"
+    fi
+  done
+fi
+printf '%s\n' "$response" >"$run_dir/response.json"
 
 context_id="$(jq -er '.result.task.contextId // .result.contextId // empty' <<<"$response" || true)"
 task_id="$(jq -er '.result.task.id // .result.id // empty' <<<"$response" || true)"
