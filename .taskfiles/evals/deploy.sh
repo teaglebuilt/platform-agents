@@ -72,7 +72,7 @@ esac
 kubectl get harness "$harness_name" "${ns[@]}" >/dev/null
 
 echo "MODEL_CONFIG=${MODEL_CONFIG} (${provider}) HARNESS=${HARNESS} -> Harness ${harness_name}"
-# ArgoCD self-heal will revert this to the pinned values on its next sync.
+# Stays in place until the next evals:deploy or platform deploy restores the chart's values.
 helm template "$AGENT" "$CHART_DIR" \
   --namespace "$EVAL_NAMESPACE" \
   --set model.name="$MODEL_CONFIG" \

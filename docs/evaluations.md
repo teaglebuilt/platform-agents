@@ -14,7 +14,7 @@ task evals:run AGENT=<agent> CASE=<case-id> [MODEL=<alias>] [HARNESS=kagent|clau
   compile  cases/ → eval_set.json                       (evalkit)
   invoke   A2A SendMessage to kagent                    → RUN_DIR/response.json, session-id, task-id
   export   agentevals session for that exact context id → RUN_DIR/trace.otlp.json
-  score    agentevals run with eval_config.yaml          → RUN_DIR/score.json
+  score    agentevals server POST /api/evaluate         → RUN_DIR/score.json + an agentevals run
   assert   every metric PASSED (fail closed)             → RESULT <case> PASSED | FAILED | ERROR(<stage>)
   learning event.json → n8n agent-learning-capture      (always, even when a stage fails)
 ```
@@ -41,6 +41,7 @@ Endpoints (override with the same-named variables):
 | `EVAL_NAMESPACE` | `ai` | namespace of the agent under test |
 | `REQUIRE_PASS` | `true` | `false` only checks that telemetry and metrics exist |
 | `STRICT` | `false` | `true` exits non-zero when a case FAILED, not only on pipeline errors |
+| `SCORER` | `server` | `local` scores with the agentevals CLI on this machine; nothing is recorded in agentevals |
 
 ## Suite layout
 
@@ -187,9 +188,11 @@ prefer `tool_contract` unless exact arguments are the point.
    `agentevals_evaluator_sdk.evaluator` taking `EvalInput` (turns with tool calls, tool responses,
    final response; `expected_invocations`; `config`) and returning `EvalResult` (score 0–1,
    per-turn scores, details). End the file with `if __name__ == "__main__": <name>.run()`;
-   agentevals runs it as a subprocess with the repo's Python.
+   agentevals runs it as a subprocess with its own Python. Import only the standard library,
+   `agentevals_evaluator_sdk` and `evalkit.evaluators.*`: that is all the server has.
 2. Reject unknown `config` keys and score an empty trace 0 — a missing check must never pass.
-3. Unit-test it in `packages/evalkit/tests/test_evaluators.py`, including one test that runs the
+3. Run `task evals:publish-evaluators` before the next live run (see Scoring on the server).
+4. Unit-test it in `packages/evalkit/tests/test_evaluators.py`, including one test that runs the
    file as a subprocess.
 
 ## Running
@@ -242,11 +245,45 @@ Every chart reads `.Values.model.name` for its ModelConfig and `.Values.harness`
 (best effort; skipped when `kubectl` is unavailable). The learning event's `model` comes from the
 trace's `gen_ai` spans, not from `run.json`.
 
-ArgoCD self-heal reverts the deploy to the chart's pinned values on its next sync. Disable
-self-heal for the app, or finish the run before the next sync.
+The deploy stays in place after the run: the agent keeps the eval's model and harness until the
+next `evals:deploy` or the next platform deploy (`task platform:ai:deploy` in homelab) puts the
+chart's own values back.
 
 Re-scoring a saved trace is the fastest way to try a changed expectation or evaluator config: no
-agent call, no cluster.
+agent call, no cluster. `evals:offline` scores locally by default, so iterating stays out of the
+agentevals run history; `OFFLINE_SCORER=server` records it there.
+
+### Scoring on the server
+
+`evals:score` (and so `evals:run` and `evals:all`) scores on the agentevals server by default
+(`SCORER=server`). It posts the trace, the run's `eval_set.json` and the suite's
+`eval_config.yaml` to `POST /api/evaluate` — the same call the UI's file upload makes — so every
+run shows up in agentevals' run history with its metrics, and no file upload is needed.
+`score.json` is the server's result in the same shape as `agentevals run --output json`, plus the
+server's `run_id`. Keys inside a metric's `details` come back camelCased (`requireArgs`).
+
+The server runs our code evaluators itself, so it needs this checkout's evaluator files:
+
+```sh
+task evals:publish-evaluators   # after any change under packages/evalkit/src/evalkit/evaluators
+```
+
+This writes two ConfigMaps in `ai`, which the homelab agentevals release mounts under
+`/opt/evalkit` (on its `PYTHONPATH`):
+
+| ConfigMap | Mounted at | Holds |
+| --- | --- | --- |
+| `agentevals-evalkit-evaluators` | `/opt/evalkit/evalkit/evaluators` | `packages/evalkit/src/evalkit/evaluators/*.py` |
+| `agentevals-evaluator-sdk` | `/opt/evalkit/agentevals_evaluator_sdk` | `agentevals_evaluator_sdk` at the version in `uv.lock` |
+
+Both carry a content hash. Publishing waits until the pod sees the new files, and server scoring
+refuses to run when the published hash differs from this checkout, so a run is never scored by
+stale evaluator code. In `eval_config.yaml`, code evaluators keep their repo-relative paths; they
+are rewritten to the mount path on the way to the server, and any evaluator outside
+`packages/evalkit/src/evalkit/evaluators` is refused.
+
+`SCORER=local` scores with the agentevals CLI on this machine instead (no server, nothing
+recorded).
 
 A run directory contains:
 
@@ -257,7 +294,7 @@ A run directory contains:
 | `prompt.txt`, `response.json`, `response.txt` | invoke | what was sent and returned |
 | `session-id`, `task-id`, `task-state` | invoke | A2A context id, task id, terminal state |
 | `trace.otlp.json`, `metadata.json` | export | the exact session's spans; eval set hash and git sha |
-| `score.json` | score | per-metric score, status and details |
+| `score.json` | score | per-metric score, status and details; `run_id` of the agentevals run (server scoring) |
 | `event.json`, `emit-response.txt` | learning | the learning event and the webhook's reply |
 
 How the IDs in these files connect to traces, logs and database rows:
@@ -303,6 +340,9 @@ fail until the entry is removed, so the list can only shrink.
 | export times out | no agentevals session with the run's `contextId`: check the OTel collectors and that the agent exports traces |
 | `tool '<name>' not found` in a trace | the tool's MCP server was unavailable during the run (e.g. the server restarted), or the tool is not bound |
 | `score.json` empty | agentevals failed; run `task evals:score` directly to see the error |
+| `server evaluators (…) differ from this checkout` | run `task evals:publish-evaluators` |
+| `publish-evaluators` times out waiting for the pod | the homelab agentevals release is not synced with the `/opt/evalkit` mounts |
+| metric error `No module named 'evalkit'` | same: the mounts or `PYTHONPATH=/opt/evalkit` are missing on the agentevals pod |
 | `learning:emit` returns 404 | the n8n workflow `agent-learning-capture` is not published |
 
 ## Roadmap

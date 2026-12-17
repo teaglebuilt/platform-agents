@@ -20,6 +20,10 @@ vars:
   # exit 0 and report FAILED. STRICT=true makes failed cases exit non-zero (CI).
   # Pipeline errors (deploy, invoke, export, score, unusable score) always do.
   STRICT: '{{.STRICT | default "false"}}'
+  # server: score on agentevals (POST /api/evaluate) so runs land in its history;
+  # needs `task evals:publish-evaluators` after evaluator changes.
+  # local: the agentevals CLI on this machine; nothing is recorded server-side.
+  SCORER: '{{.SCORER | default "server"}}'
   RUNS_DIR: '{{.ROOT_DIR}}/.eval-runs'
   SUITE: '{{.SUITE | default .AGENT}}'
   EVALS_DIR: '{{.ROOT_DIR}}/agents/{{.SUITE}}/evals'
@@ -115,22 +119,29 @@ tasks:
         '{{.TASKFILE_DIR}}/export-trace.sh' '{{.RUN_DIR}}'
 
   score:
-    desc: Score a captured OTLP trace with agentevals (writes score.json beside it)
+    desc: Score a captured OTLP trace (SCORER=server|local) and write score.json beside it
     deps:
       - task: compile
         vars: { SUITE: '{{.SUITE}}' }
     requires:
       vars: [SUITE, TRACE]
     preconditions:
-      - sh: '{{.AGENTEVALS}} --version >/dev/null'
-        msg: "agentevals not runnable via '{{.AGENTEVALS}}' (run uv sync)"
       - sh: test -f '{{.TRACE}}'
         msg: "Trace file not found: {{.TRACE}}"
       - sh: test -f '{{.EVALS_DIR}}/eval_set.json'
         msg: "Eval set missing: {{.EVALS_DIR}}/eval_set.json"
+      - sh: '[ "{{.SCORER}}" = server ] || [ "{{.SCORER}}" = local ]'
+        msg: "SCORER must be server or local, got {{.SCORER}}"
     cmds:
       - |
         set -euo pipefail
+        {{if eq .SCORER "server"}}
+        ROOT_DIR='{{.ROOT_DIR}}' \
+        EVALS_DIR='{{.EVALS_DIR}}' \
+        AGENTEVALS_URL='{{.AGENTEVALS_URL}}' \
+        EVAL_NAMESPACE='{{.EVAL_NAMESPACE}}' \
+        '{{.TASKFILE_DIR}}/score-server.sh' '{{.TRACE}}'
+        {{else}}
         trace="$(cd "$(dirname '{{.TRACE}}')" && pwd)/$(basename '{{.TRACE}}')"
         score_out="$(dirname "$trace")/score.json"
         # Run from the suite evals dir so relative evaluator paths resolve.
@@ -142,6 +153,18 @@ tasks:
             --output json
         ) | tee "$score_out"
         echo "Score: $score_out"
+        {{end}}
+
+  publish-evaluators:
+    desc: Publish evalkit code evaluators to the agentevals server (needed for SCORER=server)
+    preconditions:
+      - sh: command -v kubectl >/dev/null && command -v jq >/dev/null
+        msg: "kubectl and jq are required on PATH"
+    cmds:
+      - |
+        ROOT_DIR='{{.ROOT_DIR}}' \
+        EVAL_NAMESPACE='{{.EVAL_NAMESPACE}}' \
+        '{{.TASKFILE_DIR}}/publish-evaluators.sh'
 
   assert:
     desc: Fail-closed check of score.json (telemetry + optional PASSED)
@@ -167,7 +190,7 @@ tasks:
         {{if .MODEL}}task evals:deploy AGENT='{{.AGENT}}' SUITE='{{.SUITE}}' MODEL='{{.MODEL}}' HARNESS='{{.HARNESS}}' || failed=deploy{{end}}
         [ -z "$failed" ] && { task evals:invoke AGENT='{{.AGENT}}' SUITE='{{.SUITE}}' CASE='{{.CASE}}' RUN_DIR="$run_dir" || failed=invoke; }
         [ -z "$failed" ] && { task evals:export SUITE='{{.SUITE}}' RUN_DIR="$run_dir" || failed=export; }
-        [ -z "$failed" ] && { task evals:score SUITE='{{.SUITE}}' TRACE="${run_dir}/trace.otlp.json" || failed=score; }
+        [ -z "$failed" ] && { task evals:score SUITE='{{.SUITE}}' SCORER='{{.SCORER}}' TRACE="${run_dir}/trace.otlp.json" || failed=score; }
         if [ -z "$failed" ]; then
           rc=0
           REQUIRE_PASS='{{.REQUIRE_PASS}}' '{{.TASKFILE_DIR}}/assert-score.sh' "${run_dir}/score.json" || rc=$?
@@ -198,6 +221,8 @@ tasks:
         vars:
           SUITE: '{{.SUITE}}'
           TRACE: '{{.TRACE}}'
+          # Re-grading defaults to local so iterating on expectations stays out of run history.
+          SCORER: '{{.OFFLINE_SCORER | default "local"}}'
       - |
         rc=0
         REQUIRE_PASS='{{.REQUIRE_PASS}}' '{{.TASKFILE_DIR}}/assert-score.sh' "$(dirname '{{.TRACE}}')/score.json" || rc=$?
@@ -225,6 +250,7 @@ tasks:
             SUITE='{{.SUITE}}' \
             CASE="$case_id" \
             REQUIRE_PASS='{{.REQUIRE_PASS}}' \
+            SCORER='{{.SCORER}}' \
             STRICT=false \
             RESULTS_FILE="$results" </dev/null || true
         done < <(jq -r '.eval_cases[].eval_id' '{{.EVALS_DIR}}/eval_set.json')
