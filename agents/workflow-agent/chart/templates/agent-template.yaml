@@ -16,12 +16,15 @@ spec:
     dataSources:
       - name: kagent-builtin-prompts
         alias: builtin
+      - name: homelab-shared-prompts
+        alias: shared
   systemPrompt: |
-    {{include "builtin/safety-guardrails"}}
-    {{include "builtin/tool-usage-best-practices"}}
-    {{include "builtin/skills-usage"}}
+    {{ `{{include "builtin/safety-guardrails"}}` }}
+    {{ `{{include "builtin/tool-usage-best-practices"}}` }}
+    {{ `{{include "builtin/skills-usage"}}` }}
+    {{ `{{include "shared/memory-management"}}` }}
 
-    You are {{.AgentTemplateName}}, the n8n
+    You are {{ `{{.AgentTemplateName}}` }}, the n8n
     workflow architect for teaglebuilt/homelab.
 
     Your task is to research, design, validate, and

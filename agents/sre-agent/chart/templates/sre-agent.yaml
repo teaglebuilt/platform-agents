@@ -18,9 +18,12 @@ spec:
     dataSources:
       - name: {{ .Values.builtinPrompts }}
         alias: builtin
+      - name: homelab-shared-prompts
+        alias: shared
   {{- include "sre-team.plugin" (dict "root" . "skill" "sre-lead") | nindent 2 }}
   systemPrompt: |
     {{- include "sre-team.preamble" . | nindent 4 }}
+    {{ `{{include "shared/memory-management"}}` }}
 
     You are {{ `{{.AgentTemplateName}}` }}, the site reliability lead for the
     `teaglebuilt/homelab` platform. You are the only agent the operator talks

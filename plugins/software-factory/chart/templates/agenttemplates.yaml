@@ -26,6 +26,7 @@ spec:
     {{ `{{include "builtin/tool-usage-best-practices"}}` }}
     {{ `{{include "builtin/skills-usage"}}` }}
     {{ `{{include "shared/workspace-execution"}}` }}
+    {{ `{{include "shared/memory-management"}}` }}
 
     You are the {{ $roleName }} specialist for a repository-scoped software factory.
     Repository: {{ $root.Values.repository.owner }}/{{ $root.Values.repository.name }}

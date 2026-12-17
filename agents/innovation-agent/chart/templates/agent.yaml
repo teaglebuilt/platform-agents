@@ -20,8 +20,11 @@ spec:
     dataSources:
       - name: {{ .Values.builtinPrompts }}
         alias: builtin
+      - name: homelab-shared-prompts
+        alias: shared
   systemPrompt: |
     {{- include "innovation.preamble" . | nindent 4 }}
+    {{ `{{include "shared/memory-management"}}` }}
 
     You are {{ `{{.AgentTemplateName}}` }}, an invention orchestrator.
 

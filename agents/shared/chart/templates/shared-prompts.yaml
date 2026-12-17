@@ -1,0 +1,17 @@
+{{- if .Values.prompts.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.prompts.configMapName }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: {{ .Values.prompts.configMapName }}
+    app.kubernetes.io/part-of: homelab
+    kagent.dev/prompt-library: "true"
+data:
+  {{- range $path, $_ := .Files.Glob "prompts/*.md" }}
+  {{ base $path | trimSuffix ".md" }}: |
+    {{- $.Files.Get $path | trimSuffix "\n" | nindent 4 }}
+  {{- end }}
+{{- end }}

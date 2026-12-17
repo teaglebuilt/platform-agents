@@ -1,0 +1,18 @@
+---
+# Prompt library. Each prompts/<key>.md becomes a key in this ConfigMap, and
+# agents include it as {{include "shared/<key>"}} after adding the data source:
+#   promptTemplate:
+#     dataSources:
+#       - name: homelab-shared-prompts
+#         alias: shared
+prompts:
+  enabled: true
+  configMapName: homelab-shared-prompts
+
+# Generic scraping-as-a-service agent (Firecrawl MCP).
+scrapingAgent:
+  enabled: true
+  model:
+    name: claude-sonnet-5-5-gateway
+  # Harness CR (runtime).
+  harness: local-harness
