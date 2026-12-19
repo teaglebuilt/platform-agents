@@ -28,3 +28,5 @@ spec:
     {{- range $experts }}
     | {{ .name }} | {{ join ", " .domains }} | {{ join ", " (.aliases | default list) }} | {{ .origin | default "" }} | {{ .description | replace "\n" " " | trim }} |
     {{- end }}
+
+    {{- printf "\n%s" (include "innovation.handBack" .) | nindent 4 }}

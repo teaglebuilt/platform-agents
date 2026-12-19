@@ -15,6 +15,8 @@ spec:
     name: {{ .Values.model.name }}
   systemPrompt: |
     {{- .Files.Get "prompts/solution-decomposer.md" | trimSuffix "\n" | nindent 4 }}
+
+    {{- printf "\n%s" (include "innovation.handBack" .) | nindent 4 }}
   tools:
     - mcp:
         server:

@@ -81,7 +81,7 @@ associated tool exists, use the **live n8n MCP server** in this order:
 5. **`explore_node_resources`** — only when a design depends on a real dropdown,
    dynamic resource or option. Discover credential IDs via `list_credentials`
    if available and authorized; never read or print credential secret values.
-6. **`get_workflow_sdk_reference`** — required **before** writing executable SDK
+6. **`get_sdk_reference`** — required **before** writing executable SDK
    code, and useful for designs with complicated branch/connection semantics.
    If the tool isn't exposed, do not assume an SDK syntax or silently switch
    to local CLI commands.

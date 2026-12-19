@@ -1,12 +1,14 @@
-"""Offline contract checks for build_workflow documentation.
+"""Offline contract checks for the build-workflow skill.
 
 These are not a substitute for live kagent/n8n MCP integration tests.
 """
 from pathlib import Path
+import json
 import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+PLUGIN = ROOT.parents[1]
 
 
 class SkillContractTests(unittest.TestCase):
@@ -14,14 +16,15 @@ class SkillContractTests(unittest.TestCase):
         content = (ROOT / "SKILL.md").read_text()
         self.assertTrue(content.startswith("---\n"))
         metadata = content.split("---\n", 2)[1]
-        self.assertIn("name: build_workflow\n", metadata)
+        self.assertIn(f"name: {ROOT.name}\n", metadata)
         self.assertIn("description:", metadata)
 
     def test_full_workflow_lifecycle_documented(self):
         content = (ROOT / "SKILL.md").read_text()
         for token in (
-            "n8n_create_workflow", "n8n_get_workflow", "n8n_update_partial_workflow",
-            "n8n_validate_workflow", "n8n_test_workflow", "n8n_executions",
+            "get_sdk_reference", "search_nodes", "get_node_types", "validate_workflow",
+            "create_workflow_from_code", "get_workflow_details", "update_workflow",
+            "prepare_test_pin_data", "test_workflow", "get_execution",
             "k8s_get_resources", "READY_TO_ACTIVATE", "ACTIVE_VERIFIED",
             "Secret", "rollback", "approval",
         ):
@@ -32,14 +35,13 @@ class SkillContractTests(unittest.TestCase):
         for ref in re.findall(r"references/[a-z-]+\.md", content):
             self.assertTrue((ROOT / ref).is_file(), ref)
 
-    def test_example_requires_immutable_git_source(self):
-        content = (ROOT / "examples" / "workflow-builder.agenttemplate.yaml").read_text()
-        self.assertIn("api.kagent.dev/v1alpha3", content)
-        self.assertIn("path: platform/ai/skills/build_workflow", content)
-        self.assertIn("REPLACE_WITH_EXACT_40_CHARACTER_COMMIT_SHA", content)
-        self.assertIn("kind: RemoteMCPServer", content)
-        self.assertIn("namespace: ai", content)
-
+    def test_shipped_in_the_agent_plugin(self):
+        # The chart installs skills from the agent's plugin image (task push-plugin).
+        manifest = json.loads((PLUGIN / "plugin.json").read_text())
+        self.assertEqual(manifest["name"], PLUGIN.name)
+        template = (PLUGIN / "chart" / "templates" / "agent-template.yaml").read_text()
+        self.assertIn(f"- {ROOT.name}\n", template)
+        self.assertIn('include "workflow.pluginOci"', template)
 
 if __name__ == "__main__":
     unittest.main()

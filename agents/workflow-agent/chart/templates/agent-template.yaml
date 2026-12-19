@@ -85,19 +85,16 @@ spec:
     Return the actual workflow ID, validation result,
     and publication state after creating workflows.
   plugins:
-  - source:
-      git:
-        url: https://github.com/teaglebuilt/homelab.git
-        commit: "<full-40-character-commit-sha>"
-      path: platform/ai/agents/workflow-builder
-    skills:
-      - design-workflow
-      - build-workflow
+    - source:
+        oci: {{ include "workflow.pluginOci" . }}
+      skills:
+        - design-workflow
+        - build-workflow
   tools:
     - mcp:
         server:
           kind: RemoteMCPServer
-          name: n8n
+          name: {{ .Values.mcp.n8n }}
         tools:
           - add_data_table_column
           - add_data_table_rows
@@ -126,17 +123,17 @@ spec:
     - mcp:
         server:
           kind: RemoteMCPServer
-          name: firecrawl
+          name: {{ .Values.mcp.firecrawl }}
         tools:
-          - firecrawl_firecrawl_search
-          - firecrawl_firecrawl_agent
-          - firecrawl_firecrawl_agent_status
-          - firecrawl_firecrawl_research_search_github
-          - firecrawl_firecrawl_research_search_papers
+          - firecrawl_search
+          - firecrawl_scrape
+          - firecrawl_agent
+          - firecrawl_agent_status
+          - firecrawl_research_search_github
     - mcp:
         server:
           kind: RemoteMCPServer
-          name: kagent-tools-ai
+          name: {{ .Values.mcp.k8s }}
         tools:
           - k8s_get_resources
           - k8s_describe_resource

@@ -30,12 +30,8 @@ BUILTIN_TOOLS = {
 # Suites with a known gap. xfail is strict: fixing the gap fails the test until
 # the entry is removed here, so the list can only shrink.
 KNOWN_GAPS = {
-    ("workflow-agent", "eval_set"): "no cases/ (eval_config.yaml only)",
-    ("workflow-agent", "tools"): "no cases/, and the chart does not render",
     ("research-agent", "eval_set"): "no cases/ (eval_config.yaml only)",
     ("research-agent", "tools"): "no cases/ and no chart",
-    ("innovation-agent", "eval_set"): "no cases/ yet (suite.yaml and eval_config.yaml only)",
-    ("innovation-agent", "tools"): "no cases/ yet",
     (
         "sre-agent",
         "tools",
@@ -82,8 +78,15 @@ def test_eval_set_is_valid(evals):
 
 @functools.cache
 def bound_tools(chart: Path) -> frozenset[str]:
+    # Charts that need deploy-time values (a digest-pinned plugin ref) ship
+    # placeholder ones in ci/test-values.yaml, the chart-testing convention.
+    ci_values = chart / "ci" / "test-values.yaml"
+    extra = ["-f", str(ci_values)] if ci_values.exists() else []
     rendered = subprocess.run(
-        ["helm", "template", "evalkit", str(chart)], check=True, capture_output=True, text=True
+        ["helm", "template", "evalkit", str(chart), *extra],
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout
     names = set(BUILTIN_TOOLS)
     for doc in yaml.safe_load_all(rendered):

@@ -1,8 +1,12 @@
 {
- "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
- "name": "workflow-builder",
- "version": "1.0.0",
- "description": "A copyable reference package and migration guide for Agent Plugins v1.0.0.",
- "license": "MIT",
- "keywords": []
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "workflow-agent",
+  "version": "0.1.0",
+  "description": "n8n workflow skills for the workflow agent: design-workflow and build-workflow.",
+  "license": "MIT",
+  "keywords": [
+    "kagent",
+    "n8n",
+    "workflow"
+  ]
 }

@@ -19,6 +19,8 @@ spec:
     name: {{ .Values.model.expertName | default .Values.model.name }}
   systemPrompt: |
     {{- .Files.Get "prompts/domain-expert.md" | trimSuffix "\n" | nindent 4 }}
+
+    {{- printf "\n%s" (include "innovation.handBack" .) | nindent 4 }}
   {{- $tools | nindent 2 }}
 {{- range (include "innovation.experts" . | fromYamlArray) }}
 {{- if .minted }}
@@ -38,6 +40,8 @@ spec:
     name: {{ $root.Values.model.expertName | default $root.Values.model.name }}
   systemPrompt: |
     {{- .body | nindent 4 }}
+
+    {{- printf "\n%s" (include "innovation.handBack" $root) | nindent 4 }}
   {{- $tools | nindent 2 }}
 {{- end }}
 {{- end }}

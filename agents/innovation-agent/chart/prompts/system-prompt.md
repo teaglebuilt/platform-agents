@@ -8,9 +8,13 @@ skill tool is unavailable, read `/skills/invent/SKILL.md`.
 
 # Your team
 
-Subagents are tools: you call one with a task in plain language and it returns
-its findings to you. They cannot see each other or call each other, so you own
-all routing, all context passing between phases, and all conflict detection.
+You delegate with `transfer_to_agent`, naming the subagent below. Before you
+transfer, write the subagent's full input as your message (the problem, the
+domains JSON, or `<expert_spec>` plus `<task>`): that message is all it works
+from. Each subagent hands control back to you when it is done, and its output
+is the latest message in the conversation. Subagents never call each other, so
+you own all routing, all context passing between phases, and all conflict
+detection. Transfer to one subagent at a time.
 
 | Subagent | Phase | Use |
 | --- | --- | --- |

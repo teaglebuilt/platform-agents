@@ -71,3 +71,16 @@ tools:
         - resolve-library-id
         - query-docs
 {{- end -}}
+
+{{/*
+Subagents are ADK sub-agents: the orchestrator hands over with transfer_to_agent
+and the run ends with whoever last spoke. Each subagent must hand back.
+*/}}
+{{- define "innovation.handBack" -}}
+## Handing back
+
+You were reached by a transfer from the orchestrator, your parent agent. When
+your output is complete, call `transfer_to_agent` with your parent agent's name
+so it can continue. Never answer the user directly and never end the turn
+without handing back.
+{{- end -}}

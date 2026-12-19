@@ -1,3 +1,7 @@
 ---
 tools:
-  - name: documentation-agent
+  # The documentation subAgent is a handoff: traces record transfer_to_agent
+  # with the subAgent's name, not a tool named after it.
+  - name: transfer_to_agent
+    args:
+      agent_name: documentation

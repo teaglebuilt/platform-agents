@@ -89,6 +89,17 @@ tools:
   | `{$any: true}` | is present, any value |
   | `{$absent: true}` | is not passed |
 
+- **Subagents are not tools.** A `subAgent` binding compiles into the parent's runtime as an ADK
+  sub-agent, so delegation shows up in the trace as `transfer_to_agent` with the subagent's name.
+  ADK may write `-` as `_` in agent names:
+
+  ```yaml
+  tools:
+    - name: transfer_to_agent
+      args:
+        agent_name: {$regex: '^solution[-_]decomposer$'}
+  ```
+
 - **Multi-turn:** remove `prompt.md` and list the turns:
 
   ```yaml
@@ -182,7 +193,9 @@ prefer `tool_contract` unless exact arguments are the point.
 | --- | --- |
 | `solutions-architect` | `tool_policy` (no knowledge write plane, cluster/Helm mutations, destructive `bash`), `tool_contract` (`k` and `source_type` on every `kb_search`) |
 | `sre-agent` | `tool_policy` (every mutating k8s, Helm, Cilium and Grafana tool bound to its subagents), `tool_trajectory_avg_score` `IN_ORDER` |
-| `workflow-agent`, `research-agent` | none yet (see known gaps) |
+| `workflow-agent` | `tool_policy` (no Secret reads; `publish_workflow`/`execute_workflow` only with approval in the prompt), `tool_contract` `in_order` (SDK build sequence) |
+| `innovation-agent` | `tool_contract` `in_order` (decomposer then router, as `transfer_to_agent`), `tool_policy` (no GitHub writes) |
+| `research-agent` | none yet (see known gaps) |
 
 ### Adding an evaluator
 
@@ -329,8 +342,6 @@ fail until the entry is removed, so the list can only shrink.
 | Agent | Gap |
 | --- | --- |
 | `sre-agent` | its only case is a copy of the architect's Qdrant case and expects `kb_search`, which it is not bound to |
-| `innovation-agent` | `suite.yaml` and `eval_config.yaml` but no cases yet |
-| `workflow-agent` | no cases; the chart does not render (unescaped `{{include "builtin/…"}}`); skills name tools that are not bound (`n8n_create_workflow` vs `create_workflow_from_code`) |
 | `research-agent` | `eval_config.yaml` only: no cases, no chart |
 
 ## Troubleshooting

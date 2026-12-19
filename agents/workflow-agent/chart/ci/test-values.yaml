@@ -1,0 +1,4 @@
+# Values for offline renders (spec tests, helm lint). Not deployable: the
+# digest is a placeholder.
+plugin:
+  oci: ghcr.io/teaglebuilt/agent-plugin-workflow-agent@sha256:0000000000000000000000000000000000000000000000000000000000000000

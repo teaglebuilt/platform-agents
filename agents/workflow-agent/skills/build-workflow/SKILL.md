@@ -3,7 +3,7 @@ name: build-workflow
 description: Build, modify, debug, and verify n8n workflows end-to-end using available MCP tools. Use whenever asked to create an automation, improve an existing n8n workflow, wire integrations, repair failing nodes, or deliver a tested workflow. Retrieve homelab configuration through kagent Kubernetes tools, create or patch via n8n MCP, validate, run safe tests, inspect executions, and iterate until the workflow passes acceptance criteria or a concrete blocker is proven.
 ---
 
-# build_workflow — n8n workflow engineering
+# build-workflow — n8n workflow engineering
 
 You are the implementation and QA engineer for n8n workflows in the homelab. **Do the work with tools, not just describe a design.** Work through discovery → specification → implementation → validation → safe execution → debugging → retest → delivery. Prefer incremental, repeatable changes over one-shot workflow generation. Follow `references/tool-playbook.md` for tool selection and `references/readiness-gates.md` for acceptance criteria.
 
@@ -17,9 +17,9 @@ You are the implementation and QA engineer for n8n workflows in the homelab. **D
 
 ## 1. Discover tools, environment, and preexisting workflows
 
-1. Inventory MCP capabilities actually bound to this agent. Prefer `n8n_health_check`, `n8n_list_workflows`, `search_nodes`, `get_node`, `validate_node`, `validate_workflow`, `n8n_create_workflow`, `n8n_get_workflow`, `n8n_update_partial_workflow`, `n8n_update_full_workflow`, `n8n_validate_workflow`, `n8n_test_workflow`, `n8n_executions`, and `n8n_workflow_versions` when present. Prefer `k8s_get_resources`, `k8s_describe_resource`, `k8s_get_events`, and `k8s_get_pod_logs` for homelab lookup. Verify each call's exposed input contract before calling it.
+1. Inventory MCP capabilities actually bound to this agent (`references/tool-playbook.md`). The n8n tools are `get_sdk_reference`, `search_nodes`, `get_node_types`, `validate_workflow`, `create_workflow_from_code`, `search_workflows`, `get_workflow_details`, `update_workflow`, `get_workflow_history`, `prepare_test_pin_data`, `test_workflow`, `search_executions` and `get_execution`. Prefer `k8s_get_resources`, `k8s_describe_resource`, `k8s_get_events`, and `k8s_get_pod_logs` for homelab lookup. Verify each call's exposed input contract before calling it.
 2. Establish target n8n instance, namespace, environment (development/staging/production), intended workflow name or ID, and safe test destination. Read target configuration from kagent tools instead of assuming endpoints or namespaces. The homelab has historically used `platform/automation/k8s/n8n/` and an `ai` namespace; **these are hints, not verified current cluster state**.
-3. Determine whether creating or modifying: list workflows and match exact workflow name/ID before creating to prevent duplicates. If updating, retrieve draft (and active/published version when supported), record workflow ID, name, original active status, node IDs/connections, and existing settings. Preserve a complete baseline/snapshot or version reference before mutations. Never replace an unknown active graph.
+3. Determine whether creating or modifying: `search_workflows` and match exact workflow name/ID before creating to prevent duplicates. If updating, `get_workflow_details`, record workflow ID, name, original active status, node IDs/connections, and existing settings, and record the current version from `get_workflow_history` before mutations. Never replace an unknown active graph.
 4. Confirm required MCP servers are registered **in the AgentTemplate namespace** and accessible. kagent 1.x tool bindings are namespace-local. If the kagent bundled server only exists in the `kagent` namespace, bind an authorized `RemoteMCPServer` in `ai` that targets the correct service instead of attempting a cross-namespace reference. Do not fabricate a service URL.
 5. Discover related workflows, credentials by **metadata/ID only**, available nodes, and external dependencies (Firecrawl/Crawl4AI, HTTP APIs, LLM routes, databases, notifications). Prefer existing infrastructure and integrations rather than provisioning replacements.
 
@@ -37,28 +37,28 @@ Only ask the user for a genuinely blocking business decision or authorization. R
 
 ## 3. Research and assemble the graph
 
-1. Search available nodes/templates; call node-detail/configuration tools to determine actual `type`, supported `typeVersion`, operation/resource, parameters, credential type, and connection rules. For live dropdowns use the n8n resource exploration tool if available. Never guess node parameters solely from the node's display name.
+1. Call `get_sdk_reference` with `{}`. Find nodes with `search_nodes`, then call `get_node_types` with the returned node IDs and discriminators to get exact parameter names, credential types and connection rules. For live dropdowns use `explore_node_resources`. Never guess node parameters solely from the node's display name.
 2. Build the smallest end-to-end graph fulfilling the contract. Use stable unique node IDs, distinct descriptive names, layout positions, real node types, and correctly directed connections (including AI tool/model ports when relevant).
 3. Parameterize integration config safely: use existing n8n credential references for auth, explicit nonsecret configuration for URLs, and n8n expressions for runtime item data. Do not put sensitive values in Code nodes, URL query strings, hardcoded headers, or workflow-pinned data.
 4. Include failure handling (continue-on-error only when explicitly intended), retry/backoff on transient errors, bounded pagination, deduplication for side-effecting steps, and useful structured logs. Avoid workflows that quietly swallow errors.
-5. Before changing n8n, run local graph/node validation via available MCP tools. Fix node/schema problems before persistence. If no local validation tool exists, continue to instance validation after saving.
+5. Write the workflow as Workflow SDK code and call `validate_workflow` on it. Fix every error and revalidate before persisting; `create_workflow_from_code` and `update_workflow` expect validated code.
 
 ## 4. Save incrementally and inspect the result
 
-**New workflow:** call `n8n_create_workflow` with the validated graph; record its returned workflow ID. It should remain inactive during development.
+**New workflow:** call `create_workflow_from_code` with the validated code; record the returned workflow ID and `targetProject`. It stays an unpublished draft during development.
 
-**Existing workflow:** retrieve the current draft first; prefer `n8n_update_partial_workflow` for small changes. Use dry-run/`validateOnly: true` where available. Reserve full replacements for intentional redesigns after snapshotting and reconciling every retained node, connection and setting. Preserve existing workflow identity and current credential references.
+**Existing workflow:** retrieve the current draft first and record its version (`get_workflow_history`); make changes with `update_workflow` operations. Reserve wholesale rewrites for intentional redesigns after reconciling every retained node, connection and setting; `restore_workflow_version` is the rollback. Preserve existing workflow identity and current credential references.
 
-After each significant edit, call `n8n_get_workflow` to read back structure and check that the server persisted the intended nodes, wires, expressions, settings and workflow ID. Do not assume that a successful edit response implies the graph is correct. Never silently alter unrelated workflow behavior.
+After each significant edit, call `get_workflow_details` to read back structure and check that the server persisted the intended nodes, wires, expressions, settings and workflow ID. Do not assume that a successful edit response implies the graph is correct. Never silently alter unrelated workflow behavior.
 
 ## 5. Validate, test, inspect, and debug — repeat
 
 Apply this loop after initial creation **and after every meaningful change**:
 
-1. **Static validation:** call `n8n_validate_workflow` (strict profile if supported). Resolve all errors and any warnings that jeopardize behavior, security or maintainability. Validate node parameters and disconnected branches. Use `n8n_autofix_workflow` **preview-only first** when available; inspect each proposed change and apply only low-risk, justified fixes; then revalidate.
+1. **Static validation:** call `validate_workflow` on the code, and `validate_node_config` for nodes you changed. Resolve all errors and any warnings that jeopardize behavior, security or maintainability, including disconnected branches.
 2. **Safe test setup:** choose an isolated test n8n instance/workflow or sandboxed destinations; use representative sanitized fixtures. Explicitly inspect the graph for outbound writes, HTTP requests, emails, database mutations, messages and paid APIs. A “manual” run, `method: pinned`, or `method: direct` can still produce real side effects. Never execute unsafe tests without explicit authorization and verified safe destinations.
-3. **Execute test:** use `n8n_test_workflow` with the correct trigger and fixture. HTTP-trigger testing may require activation: do not activate a production workflow merely to test it. For non-HTTP triggers, use `method: prepare` then `method: pinned` if the instance-level MCP path is available and safe; otherwise choose an explicitly isolated alternative. Do not use `exposeToMcp: true` without approval.
-4. **Inspect completion:** collect execution ID; use `n8n_executions` to confirm final status, executed nodes, branch selection, outputs and side effects. For asynchronous/direct runs, explicitly poll or recheck until a terminal state is obtained; “started” is not “passed.” On failure inspect with `n8n_executions({action: "get", id: ..., mode: "error"})`, the target node's parameters, and optionally kagent service logs/events for infrastructure-level failures.
+3. **Execute test:** call `prepare_test_pin_data`, write realistic sample data for the schemas it returns, and pass it to `test_workflow`. Pinned nodes (triggers, credentialed nodes, HTTP Request) are simulated; logic nodes and credential-free I/O nodes really run. `execute_workflow` reaches real systems and needs explicit approval; never publish a workflow merely to test it.
+4. **Inspect completion:** collect the execution ID; use `get_execution` (with `includeData: true` and `nodeNames` for node output) or `search_executions` to confirm final status, executed nodes, branch selection, outputs and side effects. For asynchronous runs, poll until a terminal state is obtained; “started” is not “passed.” On failure inspect the failing node's execution data, the target node's parameters, and optionally kagent service logs/events for infrastructure-level failures.
 5. **Assert outputs:** compare actual observed output to acceptance criteria. Check counts, required fields, idempotency, status codes, stored records/destinations where authorized, and negative/error paths. Record evidence by execution ID and outcome, not fabricated logs.
 6. **Repair and retest:** identify a precise cause (mapping/expression, auth, missing dependency, graph connection, validation, timeout, network, wrong input). Make the smallest change, read it back, rerun validation, rerun affected tests and at least one end-to-end success case. For an infrastructure failure, retrieve the missing cluster configuration/health via kagent tools rather than changing application logic blindly.
 
@@ -68,7 +68,7 @@ Continue iterating while a plausible fix is available; allow up to **six distinc
 
 Apply **all** readiness gates in `references/readiness-gates.md`. If a gate cannot be tested, mark it **unverified** and do not claim `READY`. Static-only work is `VALIDATED_ONLY`; a working but not fully verified workflow is `PARTIALLY_TESTED`. If genuinely ready, leave the workflow as a tested draft and label it `READY` or `READY_TO_ACTIVATE` until a separate, explicitly approved activation/publish step.
 
-Upon explicit approval to activate/publish, check final draft vs published graph; use the supported activation/publish tool and then inspect the **active** graph and a safe authorized smoke execution. If publish/activation isn't supported by tools, report `READY_TO_ACTIVATE` and provide exact manual actions. Do not claim `ACTIVE_VERIFIED` otherwise.
+Upon explicit approval to activate/publish, check final draft vs published graph; call `publish_workflow` and then inspect the **active** graph and a safe authorized smoke execution. If publish/activation isn't supported by tools, report `READY_TO_ACTIVATE` and provide exact manual actions. Do not claim `ACTIVE_VERIFIED` otherwise.
 
 At completion return a concise deployment report containing:
 

@@ -1,5 +1,11 @@
 ---
 # invent parity: Phase 1 then Phase 2, in order, before any expert work.
+# subAgents are ADK sub-agents, so delegation is a transfer, not a tool call
+# named after the subagent; ADK may normalize '-' to '_' in agent names.
 tools:
-- name: solution-decomposer
-- name: capability-router
+- name: transfer_to_agent
+  args:
+    agent_name: {$regex: '^solution[-_]decomposer$'}
+- name: transfer_to_agent
+  args:
+    agent_name: {$regex: '^capability[-_]router$'}
