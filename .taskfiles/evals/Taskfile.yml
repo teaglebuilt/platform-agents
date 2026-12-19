@@ -155,6 +155,26 @@ tasks:
         echo "Score: $score_out"
         {{end}}
 
+  backfill:
+    desc: Score every captured trace in .eval-runs on the server so each becomes a run (DRY_RUN=true to list)
+    deps:
+      - task: compile
+    vars:
+      DRY_RUN: '{{.DRY_RUN | default "false"}}'
+      FORCE: '{{.FORCE | default "false"}}'
+    preconditions:
+      - sh: command -v jq >/dev/null && command -v curl >/dev/null
+        msg: "jq and curl are required on PATH"
+      - sh: curl -sf --max-time 5 '{{.AGENTEVALS_URL}}/api/health' >/dev/null
+        msg: "AGENTEVALS_URL {{.AGENTEVALS_URL}} not reachable"
+    cmds:
+      - |
+        ROOT_DIR='{{.ROOT_DIR}}' \
+        AGENTEVALS_URL='{{.AGENTEVALS_URL}}' \
+        EVAL_NAMESPACE='{{.EVAL_NAMESPACE}}' \
+        '{{.TASKFILE_DIR}}/backfill-runs.sh' '{{.RUNS_DIR}}' \
+          {{if eq .DRY_RUN "true"}}--dry-run{{end}} {{if eq .FORCE "true"}}--force{{end}}
+
   publish-evaluators:
     desc: Publish evalkit code evaluators to the agentevals server (needed for SCORER=server)
     preconditions:
