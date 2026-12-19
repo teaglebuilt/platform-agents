@@ -83,6 +83,13 @@ tasks:
         echo "published {{.OCI_REGISTRY}}/${name}:${ver}"
         echo "Pin in kubernetes/agents/kustomization.yaml: name=${name} version=${ver}"
 
+  install-agent:
+    requires:
+      vars: [AGENT]
+    dir: agent/{{.AGENT}}
+    cmds:
+      - apm install
+
   debug-agent:
     desc: |
       Print Agent conditions and substrate worker + controller logs.

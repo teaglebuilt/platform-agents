@@ -3,8 +3,8 @@
 **Decisions:** `homelab/.ai/adr/0001-agent-evaluation-and-improvement-loop.md` (harness + improvement loop, Option 1),
 `homelab/.ai/adr/0002-eval-authoring-and-pytest-layers.md` (case folders, evaluators, pytest layers)
 **Docs:** [`docs/evaluations.md`](../../docs/evaluations.md), [`learning/docs/index.md`](../../learning/docs/index.md)
-**Status:** E0 ready; E1 blocked on operator steps; E2–E4 ready after E0
-**Updated:** 2026-12-07
+**Status:** E0 done; E1 operator steps open; E2.1 code done (live run pending); E2.3 started
+**Updated:** 2026-12-19
 **Clusters:** mlops (kagent agents, agentevals, kb-mcp-read, Qdrant client side), application (Postgres `agent_learning`, n8n, Qdrant)
 
 This plan is the build order for what remains after ADR 0002 phases 1–2. Work packages (WPs) are
@@ -53,7 +53,9 @@ flowchart LR
 
 ## E0 — Commit what exists
 
-### WP-E0.1 Commit the eval work (agent)
+### WP-E0.1 Commit the eval work (agent) — done
+
+Committed through `fc59536`.
 
 - Logical commits: (1) uv workspace + `packages/evalkit` compiler/CLI/tests; (2) evaluators +
   suite configs, `sre-agent` `safety.py` removal; (3) case folders, `suite.yaml`, gitignored
@@ -98,7 +100,15 @@ flowchart LR
 
 ## E2 — Every agent evaluable
 
-### WP-E2.1 workflow-agent (agent)
+### WP-E2.1 workflow-agent (agent) — code done, live run pending
+
+Done 2026-12-19: chart renders; plugin is digest-pinned OCI (`plugin.oci`, placeholder in
+`chart/ci/test-values.yaml`); MCP bindings fixed (`kagent-tool-server`, single-prefix firecrawl
+names) and egress covers them; skills use the native n8n MCP tool names; skill tests fixed;
+`cases/webhook-uppercase` with `tool_policy` + `tool_contract`; both `KNOWN_GAPS` entries removed.
+Remaining: `task push-plugin PLUGIN=workflow-agent REGISTRY=ghcr.io/teaglebuilt`, set `plugin.oci`,
+deploy, one scored live run. Each run leaves an unpublished `eval-webhook-uppercase` draft in n8n.
+
 
 - Escape `{{include "builtin/…"}}` in `chart/templates/agent-template.yaml` so the chart renders.
 - Align skill tool names with bindings (`n8n_create_workflow` → `create_workflow_from_code`,
@@ -119,7 +129,13 @@ flowchart LR
 - Seed scenarios in a disposable namespace when the case needs live state (operator applies).
 - **Verify:** `KNOWN_GAPS` loses `sre-agent`; `tool_policy` passes on a live run.
 
-### WP-E2.3 innovation-agent cases (agent)
+### WP-E2.3 innovation-agent cases (agent) — started
+
+Done 2026-12-19: `hvac-solution` case expects `transfer_to_agent` to the decomposer then the router
+(subAgents are ADK sub-agents, not tools); subagent prompts hand control back to the orchestrator;
+both `KNOWN_GAPS` entries removed. Remaining: push the plugin, a live run to confirm hand-back works
+and the agent names ADK records, then E3.3 for the `<decomposition>` output.
+
 
 - Cases for idea triage; decomposer output checked once E3.3 exists.
 - **Verify:** `KNOWN_GAPS` loses both `innovation-agent` entries.
