@@ -68,33 +68,34 @@ tasks:
         vars: { RUN_DIR: '{{.RUN_DIR}}' }
 
   migrate:
-    desc: Apply pending learning/migrations (DATABASE_URL = agent_learning owner role)
-    preconditions:
-      - sh: test -n "$DATABASE_URL"
-        msg: DATABASE_URL must be exported (agent_learning owner role)
+    desc: Apply pending learning/migrations as the agent_learning owner (DATABASE_URL, or the cluster Secret)
     cmds:
-      # DATABASE_URL carries a password: read it from the environment, never echo it.
-      - cmd: uv run --project '{{.ROOT_DIR}}' --frozen python '{{.ROOT_DIR}}/learning/migrate.py' up
+      # DATABASE_URL carries a password: never echoed (see with-database-url.sh).
+      - cmd: >-
+          LEARNING_KUBE_CONTEXT='{{.LEARNING_KUBE_CONTEXT}}'
+          '{{.TASKFILE_DIR}}/with-database-url.sh'
+          uv run --project '{{.ROOT_DIR}}' --frozen python '{{.ROOT_DIR}}/learning/migrate.py' up
         silent: true
 
   migrate:status:
     desc: Show applied and pending learning migrations
-    preconditions:
-      - sh: test -n "$DATABASE_URL"
-        msg: DATABASE_URL must be exported (agent_learning owner role)
     cmds:
-      # DATABASE_URL carries a password: read it from the environment, never echo it.
-      - cmd: uv run --project '{{.ROOT_DIR}}' --frozen python '{{.ROOT_DIR}}/learning/migrate.py' status
+      # DATABASE_URL carries a password: never echoed (see with-database-url.sh).
+      - cmd: >-
+          LEARNING_KUBE_CONTEXT='{{.LEARNING_KUBE_CONTEXT}}'
+          '{{.TASKFILE_DIR}}/with-database-url.sh'
+          uv run --project '{{.ROOT_DIR}}' --frozen python '{{.ROOT_DIR}}/learning/migrate.py' status
         silent: true
 
   set-key:
-    desc: Store the webhook HMAC key in Postgres (needs DATABASE_URL and LEARNING_WEBHOOK_SECRET)
-    preconditions:
-      - sh: test -n "$DATABASE_URL"
-        msg: DATABASE_URL must be exported (agent_learning owner role)
+    desc: Store the webhook HMAC key in Postgres (DATABASE_URL and LEARNING_WEBHOOK_SECRET, or the cluster Secrets)
     cmds:
-      # DATABASE_URL carries a password: read it from the environment, never echo it.
-      - cmd: uv run --project '{{.ROOT_DIR}}' --frozen python '{{.ROOT_DIR}}/learning/migrate.py' set-key
+      # DATABASE_URL carries a password: never echoed (see with-database-url.sh).
+      - cmd: >-
+          LEARNING_KUBE_CONTEXT='{{.LEARNING_KUBE_CONTEXT}}'
+          '{{.TASKFILE_DIR}}/with-database-url.sh'
+          '{{.TASKFILE_DIR}}/with-webhook-secret.sh'
+          uv run --project '{{.ROOT_DIR}}' --frozen python '{{.ROOT_DIR}}/learning/migrate.py' set-key
         silent: true
 
   test:

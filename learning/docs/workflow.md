@@ -42,17 +42,15 @@ migrations so `0002` can grant `agent_learning_ingest`.
    kubectl --context application -n data get database agent-learning
    ```
 
-2. **Migrations and webhook key** (from `platform/ai/agents`). The port-forward to
-   `postgres-rw` tends to exit after one client disconnects; restart it before each task if
-   you get `Connection refused`. The tasks never echo `DATABASE_URL`.
+2. **Migrations and webhook key** (from `platform/ai/agents`). The tasks port-forward
+   `svc/postgres-rw` themselves and build `DATABASE_URL` from `pg-agent-learning-secret`
+   (`LEARNING_KUBE_CONTEXT`, default `application`); `set-key` reads the webhook secret from
+   `agent-learning-webhook`. Export `DATABASE_URL` or `LEARNING_WEBHOOK_SECRET` to override.
+   Neither is ever echoed.
 
    ```bash
-   kubectl --context application -n data port-forward svc/postgres-rw 15432:5432 &
-   OWNER_PW=$(kubectl --context application -n data get secret pg-agent-learning-secret -o jsonpath='{.data.password}' | base64 -d)
-   export DATABASE_URL="postgresql://agent_learning:${OWNER_PW}@127.0.0.1:15432/agent_learning"
+   task learning:migrate:status
    task learning:migrate
-   export LEARNING_WEBHOOK_SECRET=$(sops -d --extract '["stringData"]["secret"]' \
-     ../../../homelab/platform/data/kubernetes/apps/postgres/agent-learning-webhook.enc.yaml)
    task learning:set-key
    ```
 

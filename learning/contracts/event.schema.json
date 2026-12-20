@@ -112,6 +112,22 @@
         }
       }
     },
+    "experiment": {
+      "description": "Set when the run is one trial of a baseline/candidate experiment (evals:experiment); absent or null otherwise.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "arm", "trial"],
+          "properties": {
+            "id": { "type": "string", "format": "uuid" },
+            "arm": { "enum": ["baseline", "candidate"] },
+            "trial": { "type": "integer", "minimum": 1 }
+          }
+        }
+      ]
+    },
     "artifacts": {
       "type": "object",
       "additionalProperties": false,

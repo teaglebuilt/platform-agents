@@ -284,3 +284,39 @@ tasks:
         [ "$errors" -gt 0 ] && exit 1
         [ '{{.STRICT}}' = true ] && [ "$failed" -gt 0 ] && exit 1
         exit 0
+
+  experiment:
+    desc: Run every case TRIALS times as one arm of a baseline/candidate experiment
+    summary: |
+      Deploy and check out the baseline, run ARM=baseline; then the candidate,
+      ARM=candidate, with the same EXPERIMENT_ID (uuidgen once per experiment).
+      Compare with agent_learning.experiment_comparison. Commit first: dirty
+      runs make the comparison invalid.
+    requires:
+      vars: [AGENT, EXPERIMENT_ID, ARM]
+    vars:
+      TRIALS: '{{.TRIALS | default "5"}}'
+    preconditions:
+      - sh: '[ "{{.ARM}}" = baseline ] || [ "{{.ARM}}" = candidate ]'
+        msg: "ARM must be baseline or candidate"
+      - sh: echo '{{.EXPERIMENT_ID}}' | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        msg: "EXPERIMENT_ID must be a lowercase UUID (uuidgen | tr A-Z a-z)"
+    cmds:
+      - |
+        set -uo pipefail
+        # invoke.sh reads these from the environment and records them in run.json.
+        export EXPERIMENT_ID='{{.EXPERIMENT_ID}}' EXPERIMENT_ARM='{{.ARM}}'
+        rc=0
+        # MODEL (if any) deploys once, on the first trial.
+        for trial in $(seq 1 '{{.TRIALS}}'); do
+          echo "=== {{.ARM}} TRIAL ${trial}/{{.TRIALS}} ==="
+          EXPERIMENT_TRIAL="$trial" task evals:all \
+            AGENT='{{.AGENT}}' \
+            SUITE='{{.SUITE}}' \
+            MODEL="$([ "$trial" = 1 ] && echo '{{.MODEL}}')" \
+            HARNESS='{{.HARNESS}}' \
+            REQUIRE_PASS='{{.REQUIRE_PASS}}' \
+            SCORER='{{.SCORER}}' \
+            STRICT=false </dev/null || rc=1
+        done
+        exit "$rc"

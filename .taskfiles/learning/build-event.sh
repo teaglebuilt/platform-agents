@@ -118,6 +118,7 @@ jq -n \
        failed_stage: ($failed_stage | nul),
        evaluation: $evaluation,
        verification: {status: "unknown", verifier: null, evidence_uri: null},
+       experiment: ($r.experiment // null),
        artifacts: {
          run_dir: $run_dir,
          trace_sha256: ($trace_sha256 | nul),

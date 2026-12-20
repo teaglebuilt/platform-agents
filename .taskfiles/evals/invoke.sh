@@ -16,6 +16,9 @@ set -euo pipefail
 # Override with KAGENT_ENDPOINT=http://localhost:8083 when port-forwarding.
 #
 # A2A HTTP path is /agents/{namespace}/{name} (not harness).
+#
+# EXPERIMENT_ID, EXPERIMENT_ARM and EXPERIMENT_TRIAL (set by evals:experiment)
+# tag the run as one trial of a baseline/candidate comparison.
 
 AGENT="${1:?agent name required}"
 SUITE="${2:?suite directory under agents/ required}"
@@ -76,7 +79,11 @@ jq -n \
   --arg model "$MODEL_CONFIG" \
   --arg harness "$HARNESS_NAME" \
   --arg started_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  '{run_id: $run_id, agent: $agent, namespace: $namespace, eval_suite: $suite, eval_case: $case, model: (if $model == "" then null else $model end), harness: (if $harness == "" then null else $harness end), started_at: $started_at}' \
+  --arg experiment_id "${EXPERIMENT_ID:-}" \
+  --arg experiment_arm "${EXPERIMENT_ARM:-}" \
+  --arg trial "${EXPERIMENT_TRIAL:-}" \
+  '{run_id: $run_id, agent: $agent, namespace: $namespace, eval_suite: $suite, eval_case: $case, model: (if $model == "" then null else $model end), harness: (if $harness == "" then null else $harness end), started_at: $started_at,
+    experiment: (if $experiment_id == "" then null else {id: $experiment_id, arm: $experiment_arm, trial: ($trial | tonumber)} end)}' \
   >"$run_dir/run.json"
 printf '%s\n' "$prompt" >"$run_dir/prompt.txt"
 

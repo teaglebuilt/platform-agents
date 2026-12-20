@@ -1,6 +1,9 @@
 tools:
-- name: kb_search
-  args:
-    query: Qdrant architecture
-    k: 8
-    source_type: tree
+  - name: kb_search
+    args:
+      query: use web assembly spin services build rag operations knowledge-tree
+      k: 8
+      source_type: tree
+  - name: search_code
+    args:
+      query: {$regex: 'repo:teaglebuilt/knowledge-tree'}

@@ -4,7 +4,7 @@
 `homelab/.ai/adr/0002-eval-authoring-and-pytest-layers.md` (case folders, evaluators, pytest layers)
 **Docs:** [`docs/evaluations.md`](../../docs/evaluations.md), [`learning/docs/index.md`](../../learning/docs/index.md)
 **Status:** E0 done; E1 operator steps open; E2.1 code done (live run pending); E2.3 started
-**Updated:** 2026-12-19
+**Updated:** 2026-12-20
 **Clusters:** mlops (kagent agents, agentevals, kb-mcp-read, Qdrant client side), application (Postgres `agent_learning`, n8n, Qdrant)
 
 This plan is the build order for what remains after ADR 0002 phases 1–2. Work packages (WPs) are
@@ -191,6 +191,21 @@ and the agent names ADK records, then E3.3 for the `<decomposition>` output.
   triage form for the rest.
 - Test with three different failures: missing `source_type` (incorrect_tool_args), kb-mcp-read
   OOM (`tool_outage`), invented citation (`retrieval_gap`/`reasoning_gap`).
+
+### WP-E4.4 Reporting and experiments (agent) — code done, deploy pending
+
+Done 2026-12-20: migration `0004_reporting.sql` (`experiment_id`/`experiment_arm`/`trial` on
+`executions`, views `scored_executions`, `revision_pass_rates`, `experiment_arms`,
+`experiment_comparison`, grants to `agent_learning_reader`); optional `experiment` in the event
+contract; `task evals:experiment`; homelab CNPG role, Grafana datasource `agent-learning` and
+dashboard **Agent Learning**.
+
+SOPS secret `pg-agent-learning-reader-secret` (`pg-agent-learning-reader.enc.yaml`, reflected to
+`observability`) is in the postgres app. Operator: `task platform:data:deploy CLUSTER=application`; then `task learning:migrate` (the role must exist
+first or 0004 skips the grants); deploy observability.
+- **Verify:** dashboard loads with rows; one `evals:experiment` pair yields a non-`invalid` verdict.
+- Next: `holdout` flag on cases (excluded from proposal context, separate verdict), outcome
+  pass rate in `experiment_arms` once M1 feedback exists.
 
 ### WP-E4.3 ADR 0002 phase 3: redaction + offline fixtures (agent)
 

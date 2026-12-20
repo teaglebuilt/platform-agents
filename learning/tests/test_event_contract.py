@@ -63,6 +63,19 @@ def test_rejects_out_of_contract_values(path, value):
     assert errors(event)
 
 
+def test_experiment_is_optional_and_checked():
+    event = copy.deepcopy(FIXTURE)
+    event["experiment"] = None
+    assert errors(event) == []
+
+    event["experiment"] = {"id": "00000000-0000-4000-8000-0000000000e1", "arm": "candidate", "trial": 2}
+    assert errors(event) == []
+
+    for bad in ({**event["experiment"], "arm": "control"}, {**event["experiment"], "trial": 0}):
+        event["experiment"] = bad
+        assert errors(event)
+
+
 def test_rejects_unknown_fields():
     event = copy.deepcopy(FIXTURE)
     event["self_reported_success"] = True
@@ -110,3 +123,20 @@ def test_build_event_records_failed_invoke_as_missing_not_passed(partial_run: Pa
     assert event["evaluation"] == {"status": "missing", "metrics": []}
     assert event["verification"]["status"] == "unknown"
     assert event["context_id"] is None and event["trace_id"] is None
+
+
+@pytest.mark.skipif(not shutil.which("jq") or not shutil.which("uuidgen"), reason="needs jq and uuidgen")
+def test_build_event_carries_experiment_from_run_json(partial_run: Path):
+    run = json.loads((partial_run / "run.json").read_text())
+    run["experiment"] = {"id": "00000000-0000-4000-8000-0000000000e1", "arm": "baseline", "trial": 3}
+    (partial_run / "run.json").write_text(json.dumps(run))
+    subprocess.run(
+        [str(BUILD_EVENT), str(partial_run)],
+        env={**os.environ, "EVALS_DIR": str(ROOT / "agents/solutions-architect/evals")},
+        check=True,
+        capture_output=True,
+    )
+    event = json.loads((partial_run / "event.json").read_text())
+
+    assert errors(event) == []
+    assert event["experiment"] == run["experiment"]
