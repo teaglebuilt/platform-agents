@@ -1,25 +1,3 @@
-"""Compile eval case folders into an ADK EvalSet (ADR 0002).
-
-Source layout, per agent::
-
-    agents/<agent>/evals/
-      suite.yaml              # eval_set_id (defaults to the agent directory name)
-      cases/<case-id>/
-        prompt.md             # the user turn
-        case.yaml             # expected tool calls, tags, draft
-      eval_set.json           # generated, gitignored
-
-Multi-turn cases list their turns in case.yaml instead of using prompt.md::
-
-    turns:
-      - prompt: 01.md
-        tools: [...]
-      - prompt: 02.md
-
-Output is deterministic (cases sorted by id, fixed formatting) because
-eval_set_sha256 is recorded in every learning event and keys baselines.
-"""
-
 from __future__ import annotations
 
 import json

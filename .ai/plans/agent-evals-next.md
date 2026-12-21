@@ -212,6 +212,22 @@ first or 0004 skips the grants); deploy observability.
 - `evalkit redact` (tool outputs, cluster listings, file contents, IDs), then committed
   `cases/*/fixtures/trace.otlp.json` and the `offline` pytest layer in CI.
 
+### WP-E4.5 Prompt variants per case (agent)
+
+Several user phrasings run against one case's expected tools, to measure robustness to wording.
+Agent system-prompt versions are not case data: compare them with `evals:experiment` arms.
+
+- `case.yaml` gains `prompts: [prompt.md, prompt-terse.md, ...]` (add to `CASE_KEYS`); mutually
+  exclusive with `turns`. Each file compiles to its own EvalCase sharing the case's `tools`.
+- Ids: `prompt.md` keeps the bare case id (run history stays aligned); others get
+  `<case>--<suffix>` from the filename (`prompt-terse.md` → `--terse`).
+- Reporting groups variants under the parent case (`k/n variants pass`); they are not
+  independent cases and must not inflate n in `experiment_comparison`.
+- Compiler tests: fan-out, id suffixes, `prompts`+`turns` rejected, missing/empty variant file.
+- Seed 2–3 variants for `workflow-agent/webhook-uppercase`.
+- Until this lands, `prompts:` in `webhook-uppercase/case.yaml` fails compile; remove it or
+  land this first.
+
 ## 3. Deferred
 
 - Fold `eval_config.yaml` into `suite.yaml` (evalkit generates both).

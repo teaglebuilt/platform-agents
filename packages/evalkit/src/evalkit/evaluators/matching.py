@@ -1,21 +1,3 @@
-"""Tool-name and argument matching shared by the evaluators.
-
-Tool names: MCP tools can arrive prefixed (``kagent-tools_k8s_delete_resource``,
-``mcp__server__k8s_delete_resource``), so a pattern matches the raw name or any
-``_``-separated suffix of it. Patterns are fnmatch globs (``k8s_create_*``).
-
-Argument expectations: a plain value must be equal (8 == 8.0). A mapping with a
-single ``$`` key is a matcher:
-
-    {$contains: Qdrant}    substring, case-insensitive (string values)
-    {$regex: '^repo:'}     re.search on the string form
-    {$in: [a, b]}          equal to one of the listed values
-    {$any: true}           present with any value
-    {$absent: true}        not present
-
-Only the arguments named in an expectation are checked.
-"""
-
 from __future__ import annotations
 
 import fnmatch

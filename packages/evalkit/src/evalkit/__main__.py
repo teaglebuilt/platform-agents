@@ -1,14 +1,3 @@
-"""evalkit CLI.
-
-    evalkit compile [--check] [--root DIR] [EVALS_DIR ...]
-
-With no directories, compiles every agents/*/evals that has a cases/ folder
-under the repo root (the nearest parent of the working directory with agents/).
---check compiles in memory and writes nothing: exits 1 if any suite fails to compile.
-
-eval_set.json is a build output (gitignored); tasks that read it compile first.
-"""
-
 from __future__ import annotations
 
 import argparse

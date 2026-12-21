@@ -1,22 +1,3 @@
-"""tool_contract: expected tool calls happened, with the arguments that matter.
-
-Expectations come from the eval set (case.yaml ``tools:``), compared per turn:
-
-    tools:
-      - name: kb_search
-        args: {query: {$contains: qdrant}, source_type: tree}   # see matching.py
-
-Config (eval_config.yaml ``config:``):
-
-    match: in_order            # in_order (default): expected calls appear as a
-                               # subsequence; any_order: each appears somewhere
-    require_args:              # checked on EVERY call to the tool, expected or not
-      kb_search: {source_type: tree}
-
-Extra calls are allowed; use tool_policy to forbid tools. Score per turn is the
-fraction of expected calls found, or 0 if any call breaks ``require_args``.
-"""
-
 from __future__ import annotations
 
 from typing import Any

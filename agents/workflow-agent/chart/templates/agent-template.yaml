@@ -88,8 +88,7 @@ spec:
     - source:
         oci: {{ include "workflow.pluginOci" . }}
       skills:
-        - design-workflow
-        - build-workflow
+        {{- toYaml .Values.plugin.skills | nindent 8 }}
   tools:
     - mcp:
         server:

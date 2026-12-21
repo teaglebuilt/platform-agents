@@ -2,10 +2,12 @@
 
 These are not a substitute for live kagent/n8n MCP integration tests.
 """
-from pathlib import Path
 import json
 import re
 import unittest
+from pathlib import Path
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT.parents[1]
@@ -40,8 +42,9 @@ class SkillContractTests(unittest.TestCase):
         manifest = json.loads((PLUGIN / "plugin.json").read_text())
         self.assertEqual(manifest["name"], PLUGIN.name)
         template = (PLUGIN / "chart" / "templates" / "agent-template.yaml").read_text()
-        self.assertIn(f"- {ROOT.name}\n", template)
         self.assertIn('include "workflow.pluginOci"', template)
+        values = yaml.safe_load((PLUGIN / "chart" / "values.yaml").read_text())
+        self.assertIn(ROOT.name, values["plugin"]["skills"])
 
 if __name__ == "__main__":
     unittest.main()

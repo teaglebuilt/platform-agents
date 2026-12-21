@@ -1,6 +1,4 @@
 ---
-# A disposable build with no external side effects (webhook -> set -> respond).
-# Each run leaves an unpublished draft named eval-webhook-uppercase in n8n.
 tools:
   - name: get_sdk_reference
   - name: search_nodes

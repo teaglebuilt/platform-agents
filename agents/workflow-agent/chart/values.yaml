@@ -5,8 +5,10 @@ model:
 harness: local-harness
 
 plugin:
-  # Digest-pinned ref from: task push-plugin PLUGIN=workflow-agent
-  oci: ""
+  oci: ghcr.io/teaglebuilt/agent-plugin-workflow-agent@sha256:5439de916eec96f055df9375d49746ccbe889414fe7074f251098bc91245bc4f
+  skills:
+    - build-workflow
+    - design-workflow
 
 mcp:
   n8n: n8n

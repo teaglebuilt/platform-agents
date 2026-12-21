@@ -12,8 +12,7 @@ harness: kagent
 builtinPrompts: kagent-builtin-prompts
 
 plugin:
-  # Digest-pinned ref from: task push-plugin PLUGIN=innovation-agent
-  oci: ""
+  oci: ghcr.io/teaglebuilt/agent-plugin-innovation-agent@sha256:50eb751542c042dc481356940e0ecc363321bc94261c61ae2499873ea84f9379
 
 mcp:
   kb: kb-mcp-read
